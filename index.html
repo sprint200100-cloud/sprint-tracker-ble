@@ -234,6 +234,190 @@
     .rec-check { display: flex; align-items: flex-start; gap: 8px; font-size: 0.82rem; color: #7f1d1d; margin: 8px 0 10px; }
     .rec-check input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; }
     .hidden { display: none !important; }
+
+    /* Phase 1: Tabs, history cards, compare UI */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      box-shadow: var(--shadow);
+    }
+    .tab-btn {
+      padding: 9px 10px;
+      font-size: 0.86rem;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      background: rgba(15, 23, 42, 0.08);
+      color: inherit;
+    }
+    .tab-btn.active .tab-count {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    .view-stack { display: flex; flex-direction: column; gap: 12px; }
+    .field textarea {
+      width: 100%;
+      padding: 8px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      resize: vertical;
+      min-height: 56px;
+    }
+    .save-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 8px; }
+    @media (min-width: 520px) { .save-grid { grid-template-columns: 1.4fr 0.8fr; } }
+    .btn-sm { padding: 7px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .toolbar-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .hist-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .run-list { display: flex; flex-direction: column; gap: 8px; }
+    .run-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
+      background: var(--surface-alt);
+    }
+    .run-card.selected { border-color: var(--primary); background: #eff6ff; }
+    .run-head { display: flex; align-items: flex-start; gap: 8px; }
+    .run-chk { width: 19px; height: 19px; margin-top: 2px; flex-shrink: 0; accent-color: var(--primary); }
+    .run-info { flex: 1; min-width: 0; }
+    .run-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .run-title { font-size: 0.9rem; font-weight: 700; word-break: break-word; }
+    .run-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .run-slot {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: #fff;
+    }
+    .run-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .run-stats { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.76rem; font-weight: 600; margin-top: 5px; }
+    .run-memo {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .run-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .run-edit-box {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .compare-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+    .compare-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .seg-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+    .seg-toggle button {
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+    }
+    .seg-toggle button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .delta-good { color: #047857; font-weight: 700; }
+    .delta-bad { color: #b91c1c; font-weight: 700; }
+    .delta-flat { color: var(--muted); }
+    .compare-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .inline-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .inline-chk input { width: 15px; height: 15px; }
+    .hist-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.8rem;
+    }
+    .backup-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 520px) { .backup-row { grid-template-columns: 1fr 1fr; } }
+    .hist-footer-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; }
+    .sub-heading { font-size: 0.82rem; font-weight: 700; margin: 12px 0 6px; color: var(--text); }
+    .empty-state { text-align: center; padding: 18px 10px; color: var(--muted); font-size: 0.82rem; }
   </style>
 </head>
 <body>
@@ -248,6 +432,22 @@
   </header>
 
   <main>
+    <!-- 0. 上部タブ切替 -->
+    <nav class="tab-bar" role="tablist" aria-label="表示切替">
+      <button id="tabMeasureBtn" class="tab-btn active" type="button" role="tab" aria-selected="true">計測・解析</button>
+      <button id="tabHistoryBtn" class="tab-btn" type="button" role="tab" aria-selected="false">履歴・比較 <span id="historyTabCount" class="tab-count">0</span></button>
+    </nav>
+
+    <div id="measureView" class="view-stack">
+    <!-- 履歴詳細閲覧中バナー -->
+    <div id="historyViewBanner" class="hist-banner hidden">
+      <span id="historyViewBannerText">履歴データを閲覧中</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button id="backToHistoryBtn" class="btn-secondary btn-sm" type="button">履歴へ戻る</button>
+        <button id="restoreLiveBtn" class="btn-primary btn-sm hidden" type="button">直近の解析へ戻す</button>
+      </div>
+    </div>
+
     <!-- 1. 操作エリア -->
     <section class="card">
       <div class="field" style="margin-bottom:8px;">
@@ -314,6 +514,34 @@
           <tbody id="splitTbody"></tbody>
         </table>
       </div>
+    </section>
+
+    <!-- 3b. 端末内履歴に保存（解析済み・生座標/PIN なし） -->
+    <section id="saveRunSection" class="card hidden">
+      <h2>この記録を履歴に保存 <span id="storagePersistNote" style="font-size:0.68rem;font-weight:500;color:var(--muted);"></span></h2>
+      <div class="save-grid">
+        <div class="field">
+          <label for="saveRunTitle">タイトル</label>
+          <input id="saveRunTitle" type="text" maxlength="80" placeholder="例: 3本目・向かい風" />
+        </div>
+        <div class="field">
+          <label for="saveRunTag">タグ</label>
+          <select id="saveRunTag">
+            <option value="練習">練習</option>
+            <option value="TT">TT</option>
+            <option value="試合">試合</option>
+            <option value="テスト">テスト</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:8px;">
+        <label for="saveRunMemo">メモ（靴・風・体調など）</label>
+        <textarea id="saveRunMemo" maxlength="500" placeholder="任意入力（BLE PIN や住所・座標は入力しないでください）"></textarea>
+      </div>
+      <button id="saveRunBtn" class="btn-primary" type="button" style="width:100%;">端末内（IndexedDB）に保存</button>
+      <div id="saveRunMsg" class="msg hidden"></div>
+      <div class="privacy-note">保存されるのは解析済み KPI・スプリット・軽量時系列のみです。緯度・経度および BLE PIN は保存されません。</div>
     </section>
 
     <!-- 4. パラメータ調整 -->
@@ -461,6 +689,98 @@
       <button id="recBtn" class="btn-danger" type="button" disabled>手動 REC を実行（15 秒記録）</button>
       <div id="recMsg" class="msg hidden"></div>
     </section>
+    </div>
+
+    <!-- 履歴・比較タブ -->
+    <div id="historyView" class="view-stack hidden">
+      <!-- 比較パネル -->
+      <section id="compareSection" class="card">
+        <h2>比較モード（2〜3 本）<span id="compareCountLabel" style="font-size:0.72rem;font-weight:500;color:var(--muted);">0 / 3 選択</span></h2>
+        <div id="compareEmptyNote" class="empty-state">下の履歴一覧から 2〜3 本にチェックを入れると、速度曲線の重ね合わせ・サマリ比較・区間スプリット差分が表示されます（1 本目が基準）。</div>
+        <div id="compareBody" class="hidden">
+          <div id="compareChips" class="compare-chips"></div>
+          <div class="compare-controls">
+            <div class="seg-toggle" role="group" aria-label="横軸切替">
+              <button id="cmpAxisTimeBtn" class="active" type="button">Start 基準時間 (s)</button>
+              <button id="cmpAxisDistBtn" type="button">Start 基準距離 (m)</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label class="inline-chk"><input id="cmpShowRawChk" type="checkbox" />生10Hzも薄く表示</label>
+              <button id="cmpRotateBaseBtn" class="btn-secondary btn-sm" type="button">基準を次へ切替</button>
+            </div>
+          </div>
+          <div id="compareLegend" class="legend"></div>
+          <canvas id="canvasCompareSpeed" height="225"></canvas>
+          <div id="compareAxisNote" class="meta-note"></div>
+
+          <div class="sub-heading">サマリ比較表</div>
+          <div class="table-wrap">
+            <table>
+              <thead id="compareSummaryThead"></thead>
+              <tbody id="compareSummaryTbody"></tbody>
+            </table>
+          </div>
+
+          <div class="sub-heading">区間スプリット差分表 <span id="compareSplitNote" style="font-size:0.7rem;font-weight:500;color:var(--muted);"></span></div>
+          <div class="table-wrap">
+            <table>
+              <thead id="compareSplitThead"></thead>
+              <tbody id="compareSplitTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 履歴一覧 -->
+      <section class="card">
+        <h2>保存済み履歴 <span id="historyStorageBadge" style="font-size:0.68rem;font-weight:500;color:var(--muted);"></span></h2>
+        <div class="toolbar-grid">
+          <div class="field">
+            <label for="historySortSelect">並び替え</label>
+            <select id="historySortSelect">
+              <option value="newest">新しい順</option>
+              <option value="peak_desc">ピーク速度 速い順</option>
+              <option value="dist_desc">距離 長い順</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="historyTagFilter">タグ絞り込み</label>
+            <select id="historyTagFilter">
+              <option value="ALL">すべて</option>
+              <option value="練習">練習</option>
+              <option value="TT">TT</option>
+              <option value="試合">試合</option>
+              <option value="テスト">テスト</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+        </div>
+        <div class="hist-meta-row">
+          <span id="historyCountSummary">0 件</span>
+          <span id="historyPersistSummary">ストレージ永続化: 確認中</span>
+        </div>
+        <div id="historyListMsg" class="msg hidden" style="margin-bottom:8px;"></div>
+        <div id="historyList" class="run-list"></div>
+        <div class="hist-footer-actions">
+          <button id="clearCompareSelBtn" class="btn-secondary btn-sm" type="button">選択をクリア</button>
+          <button id="deleteAllRunsBtn" class="btn-danger btn-sm" type="button">全削除（二重確認）</button>
+        </div>
+      </section>
+
+      <!-- バックアップ / 復元 -->
+      <section class="card">
+        <h2>全履歴 JSON バックアップ / 復元</h2>
+        <div class="backup-row">
+          <button id="exportHistoryBtn" class="btn-primary" type="button">全履歴 JSON を書き出し</button>
+          <label class="file-btn btn-secondary">
+            バックアップ JSON を読み込み
+            <input id="importHistoryInput" type="file" accept=".json,application/json" />
+          </label>
+        </div>
+        <div id="backupMsg" class="msg hidden"></div>
+        <div class="privacy-note">バックアップ JSON には生座標（<code>lat</code> / <code>lon</code> 等）および BLE PIN を一切含めません。読み込み時も禁止キーを検査して拒否します。</div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -509,7 +829,17 @@
       "gnss_speed_mps", "hacc_m"
     ];
 
-    const FORBIDDEN_KEY_RE = /(^|_)(lat|lon|latitude|longitude|origin_deg)(_|$)/i;
+    const FORBIDDEN_KEY_RE = /(^|_)(lat|lon|lng|latitude|longitude|origin_deg|origin_lat|origin_lon|pin|ble_pin|auth_pin)(_|$)|originLat|originLon|latDeg|lonDeg|blePin|authPin|pinCode/i;
+    const HISTORY_DB_NAME = "SprintTrackerDB";
+    const HISTORY_DB_VERSION = 1;
+    const HISTORY_STORE_NAME = "runs";
+    const HISTORY_BACKUP_VERSION = "1.0.0";
+    const HISTORY_TAGS = ["練習", "TT", "試合", "テスト", "その他"];
+    const COMPARE_STYLES = [
+      { label: "基準", color: "#0f4c81", dash: [], width: 2.2 },
+      { label: "比較1", color: "#d97706", dash: [7, 4], width: 2.0 },
+      { label: "比較2", color: "#059669", dash: [9, 3, 2, 3], width: 2.0 }
+    ];
 
     // =========================================================================
     // Pure analysis core (1:1 port of scripts/analyze_sprint.py v1.1.0, float64)
@@ -1735,6 +2065,7 @@
         `(全区間 dyn_horiz=${ca.dyn_horiz_vs_abs_dvdt_smooth})`;
 
       renderCharts(result);
+      if (typeof onLiveResultUpdated === "function") onLiveResultUpdated(result);
     }
 
     function recomputeCurrent() {
@@ -1746,6 +2077,7 @@
 
     function handleCsvLoaded(csvText, sourceName, extraStatsText = "") {
       const parsed = parseCsvText(csvText);
+      if (typeof clearHistoryViewingMode === "function") clearHistoryViewingMode();
       currentParsed = parsed;
       currentSourceName = sourceName;
       recomputeCurrent();
@@ -2062,9 +2394,16 @@
     // =========================================================================
 
     function getStrictSummaryJson() {
+      if (typeof viewingHistoryRun !== "undefined" && viewingHistoryRun) {
+        const clean = sanitizeForJson(buildSummaryFromHistoryRun(viewingHistoryRun));
+        assertNoForbiddenKeys(clean);
+        assertNoActivePinInValue(clean);
+        return JSON.stringify(clean, null, 2) + "\n";
+      }
       if (!currentResult) return "";
       const clean = sanitizeForJson(currentResult.summary);
-      assertNoRawCoordKeys(clean);
+      assertNoForbiddenKeys(clean);
+      assertNoActivePinInValue(clean);
       return JSON.stringify(clean, null, 2) + "\n";
     }
 
@@ -2095,23 +2434,16 @@
     });
 
     el("downloadJsonBtn").addEventListener("click", () => {
-      if (!currentResult) return;
+      if (!currentResult && !viewingHistoryRun) return;
       const jsonText = getStrictSummaryJson();
-      const base = currentSourceName.replace(/\.csv$/i, "") || "sprint";
-      const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${base}_summary.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const baseSrc = viewingHistoryRun ? (viewingHistoryRun.source_name || viewingHistoryRun.title || "sprint") : currentSourceName;
+      const base = baseSrc.replace(/\.csv$/i, "") || "sprint";
+      downloadTextFile(`${base}_summary.json`, jsonText, "application/json;charset=utf-8");
       el("exportMsg").textContent = `${base}_summary.json を保存しました（生座標なし）。`;
     });
 
     el("copyJsonBtn").addEventListener("click", async () => {
-      if (!currentResult) return;
+      if (!currentResult && !viewingHistoryRun) return;
       const jsonText = getStrictSummaryJson();
       try {
         await navigator.clipboard.writeText(jsonText);
@@ -2126,11 +2458,1582 @@
     });
     el("recBtn").addEventListener("click", runManualRec);
 
+    // =========================================================================
+    // Phase 1: IndexedDB history, run comparison, and JSON backup / restore
+    // (No raw coordinates, no BLE PIN, no Web Storage usage)
+    // =========================================================================
+
+    let historyRuns = [];
+    let selectedCompareIds = [];
+    let compareXAxisMode = "time"; // "time" | "dist"
+    let editingRunId = null;
+    let viewingHistoryRun = null;
+    let persistRequestedThisSession = false;
+    let storagePersistState = "unknown"; // "persisted" | "not_persisted" | "unsupported" | "unknown"
+    let lastAutoTitleSource = "";
+    let dbPromise = null;
+
+    function assertNoForbiddenKeys(obj, path = "$") {
+      if (Array.isArray(obj)) {
+        for (let i = 0; i < obj.length; i++) assertNoForbiddenKeys(obj[i], `${path}[${i}]`);
+        return;
+      }
+      if (obj && typeof obj === "object") {
+        for (const [k, v] of Object.entries(obj)) {
+          if (FORBIDDEN_KEY_RE.test(String(k))) {
+            throw new Error(`禁止キーが含まれているため処理を中止しました: ${path}.${k}`);
+          }
+          assertNoForbiddenKeys(v, `${path}.${k}`);
+        }
+      }
+    }
+
+    function assertNoActivePinInValue(obj, path = "$") {
+      const pinEl = el("blePinInput");
+      const activePin = pinEl ? String(pinEl.value || "").trim() : "";
+      if (activePin.length < 4) return;
+      const walk = (val, p) => {
+        if (typeof val === "string") {
+          if (val.includes(activePin)) {
+            throw new Error(`現在の BLE PIN と一致する文字列が検出されたため中止しました（${p}）。`);
+          }
+          return;
+        }
+        if (Array.isArray(val)) {
+          for (let i = 0; i < val.length; i++) walk(val[i], `${p}[${i}]`);
+          return;
+        }
+        if (val && typeof val === "object") {
+          for (const [k, v] of Object.entries(val)) walk(v, `${p}.${k}`);
+        }
+      };
+      walk(obj, path);
+    }
+
+    function downloadTextFile(filename, text, mimeType) {
+      const blob = new Blob([text], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function generateRunId() {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+      const rand = Math.floor(Math.random() * 1e9).toString(36);
+      return `run_${Date.now().toString(36)}_${rand}`;
+    }
+
+    function formatDateShort(isoStr) {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr || "-");
+      const pad2 = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function formatLocalDateYmd(dateObj = new Date()) {
+      const pad2 = (n) => String(n).padStart(2, "0");
+      return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
+    }
+
+    function showBannerMsg(id, text, cls = "") {
+      const box = el(id);
+      box.textContent = text;
+      box.className = cls ? `msg ${cls}` : "msg";
+      box.classList.remove("hidden");
+    }
+
+    function openHistoryDb() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        if (typeof indexedDB === "undefined") {
+          reject(new Error("このブラウザは IndexedDB に非対応です。"));
+          return;
+        }
+        const req = indexedDB.open(HISTORY_DB_NAME, HISTORY_DB_VERSION);
+        req.onupgradeneeded = (ev) => {
+          const db = ev.target.result;
+          if (!db.objectStoreNames.contains(HISTORY_STORE_NAME)) {
+            db.createObjectStore(HISTORY_STORE_NAME, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = (ev) => resolve(ev.target.result);
+        req.onerror = () => {
+          dbPromise = null;
+          reject(req.error || new Error("IndexedDB のオープンに失敗しました。"));
+        };
+      });
+      return dbPromise;
+    }
+
+    async function dbGetAllRuns() {
+      const db = await openHistoryDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(HISTORY_STORE_NAME, "readonly");
+        const req = tx.objectStore(HISTORY_STORE_NAME).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => reject(req.error || new Error("履歴読込に失敗しました。"));
+      });
+    }
+
+    async function dbPutRun(record) {
+      const clean = sanitizeForJson(record);
+      assertNoForbiddenKeys(clean);
+      assertNoActivePinInValue(clean);
+      const db = await openHistoryDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(HISTORY_STORE_NAME, "readwrite");
+        tx.objectStore(HISTORY_STORE_NAME).put(clean);
+        tx.oncomplete = () => resolve(clean);
+        tx.onerror = () => reject(tx.error || new Error("履歴保存に失敗しました。"));
+      });
+    }
+
+    async function dbPutRunsBatch(records) {
+      const cleanList = records.map((rec) => {
+        const clean = sanitizeForJson(rec);
+        assertNoForbiddenKeys(clean);
+        assertNoActivePinInValue(clean);
+        return clean;
+      });
+      const db = await openHistoryDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(HISTORY_STORE_NAME, "readwrite");
+        const store = tx.objectStore(HISTORY_STORE_NAME);
+        for (const item of cleanList) store.put(item);
+        tx.oncomplete = () => resolve(cleanList.length);
+        tx.onerror = () => reject(tx.error || new Error("履歴一括保存に失敗しました。"));
+      });
+    }
+
+    async function dbDeleteRun(id) {
+      const db = await openHistoryDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(HISTORY_STORE_NAME, "readwrite");
+        tx.objectStore(HISTORY_STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("履歴削除に失敗しました。"));
+      });
+    }
+
+    async function dbClearAllRuns() {
+      const db = await openHistoryDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(HISTORY_STORE_NAME, "readwrite");
+        tx.objectStore(HISTORY_STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("履歴全削除に失敗しました。"));
+      });
+    }
+
+    function updatePersistStatusUi() {
+      const labelMap = {
+        persisted: "永続化: 有効",
+        not_persisted: "永続化: 未許可",
+        unsupported: "永続化: 非対応",
+        unknown: "永続化: 未確認"
+      };
+      const text = labelMap[storagePersistState] || labelMap.unknown;
+      el("storagePersistNote").textContent = text;
+      el("historyPersistSummary").textContent = `ストレージ${text}`;
+      el("historyStorageBadge").textContent = text;
+    }
+
+    async function checkStoragePersisted() {
+      try {
+        if (!navigator.storage || typeof navigator.storage.persisted !== "function") {
+          storagePersistState = "unsupported";
+        } else {
+          const persisted = await navigator.storage.persisted();
+          storagePersistState = persisted ? "persisted" : "not_persisted";
+        }
+      } catch (_) {
+        storagePersistState = "unsupported";
+      }
+      updatePersistStatusUi();
+    }
+
+    async function ensureStoragePersistRequested() {
+      if (persistRequestedThisSession) return;
+      persistRequestedThisSession = true;
+      try {
+        if (!navigator.storage || typeof navigator.storage.persist !== "function") {
+          storagePersistState = "unsupported";
+        } else {
+          const granted = await navigator.storage.persist();
+          storagePersistState = granted ? "persisted" : "not_persisted";
+        }
+      } catch (_) {
+        storagePersistState = "not_persisted";
+      }
+      updatePersistStatusUi();
+    }
+
+    function computeRunFingerprint(summary) {
+      const q = summary.quality;
+      const p = summary.params;
+      const dc = summary.distance_comparison;
+      return [
+        summary.source_file || "",
+        q.row_count,
+        q.duration_s,
+        dc.from_start_trapezoidal_m,
+        q.peak_gnss_speed.speed_mps,
+        q.start_reference.start_time_s,
+        p.split_m,
+        p.hacc_thresh,
+        p.start_speed,
+        p.start_mode
+      ].join("|");
+    }
+
+    function findFirstReachHaccSec(summary, series) {
+      const thr = summary.params.hacc_thresh;
+      let reachVal = summary.quality.hacc_m.first_reach_s[`le_${Math.round(thr)}m_s`];
+      if (reachVal !== undefined) return reachVal;
+      for (let i = 0; i < series.haccM.length; i++) {
+        if (series.haccM[i] >= 0 && series.haccM[i] <= thr) {
+          return roundOrNone(series.timeS[i], 3);
+        }
+      }
+      return null;
+    }
+
+    function buildSeriesLite(summary, series, rawFixTypeArr) {
+      const t = series.timeS;
+      const n = t.length;
+      if (n === 0) {
+        return {
+          t_s: [], t_start_s: [], dist_start_m: [], dist_t0_m: [],
+          gnss_speed_mps: [], speed_ma_mps: [], hacc_m: [], siv: [], fix_type: []
+        };
+      }
+      const startIdx = Math.max(0, Math.min(n - 1, summary.quality.start_reference.start_index || 0));
+      const startTime = t[startIdx];
+      let peakIdx = 0;
+      for (let i = 1; i < n; i++) {
+        if (series.gnssSpeed[i] > series.gnssSpeed[peakIdx]) peakIdx = i;
+      }
+      const keep = new Uint8Array(n);
+      keep[0] = 1;
+      keep[n - 1] = 1;
+      keep[startIdx] = 1;
+      keep[peakIdx] = 1;
+      let lastT = t[0];
+      for (let i = 1; i < n - 1; i++) {
+        if (t[i] - lastT >= 0.095) {
+          keep[i] = 1;
+          lastT = t[i];
+        }
+      }
+      const t_s = [], t_start_s = [], dist_start_m = [], dist_t0_m = [];
+      const gnss_speed_mps = [], speed_ma_mps = [], hacc_m = [], siv = [], fix_type = [];
+      for (let i = 0; i < n; i++) {
+        if (!keep[i]) continue;
+        t_s.push(roundOrNone(t[i], 3));
+        t_start_s.push(roundOrNone(t[i] - startTime, 3));
+        dist_start_m.push(Number.isFinite(series.distFromStart[i]) ? roundOrNone(series.distFromStart[i], 3) : null);
+        dist_t0_m.push(roundOrNone(series.distTrap[i], 3));
+        gnss_speed_mps.push(roundOrNone(series.gnssSpeed[i], 3));
+        speed_ma_mps.push(roundOrNone(series.speedSmooth[i], 3));
+        hacc_m.push(series.haccM[i] >= 0 ? roundOrNone(series.haccM[i], 2) : -1);
+        siv.push(Math.round(series.siv[i]));
+        fix_type.push(rawFixTypeArr && i < rawFixTypeArr.length ? Math.round(rawFixTypeArr[i]) : 0);
+      }
+      return { t_s, t_start_s, dist_start_m, dist_t0_m, gnss_speed_mps, speed_ma_mps, hacc_m, siv, fix_type };
+    }
+
+    function buildHistoryRecord(result, rawFixTypeArr, meta) {
+      const s = result.summary;
+      const q = s.quality;
+      const dc = s.distance_comparison;
+      const gd = q.gnss_dvdt_10hz.primary;
+      const haccOkSec = findFirstReachHaccSec(s, result.series);
+      const tag = HISTORY_TAGS.includes(meta.tag) ? meta.tag : "その他";
+      const defaultTitle = (s.source_file || "sprint").replace(/\.csv$/i, "");
+      const title = String(meta.title || "").trim() || defaultTitle;
+      const memo = String(meta.memo || "").trim();
+
+      const record = sanitizeForJson({
+        id: generateRunId(),
+        fingerprint: computeRunFingerprint(s),
+        saved_at: new Date().toISOString(),
+        source_name: s.source_file || "",
+        title,
+        tag,
+        memo,
+        params: {
+          split_m: s.params.split_m,
+          hacc_thresh: s.params.hacc_thresh,
+          start_speed: s.params.start_speed,
+          start_mode: s.params.start_mode,
+          comp_alpha: s.params.comp_alpha
+        },
+        kpi: {
+          schema_version: s.schema_version || SCHEMA_VERSION,
+          dist_start_m: dc.from_start_trapezoidal_m,
+          dist_t0_m: dc.recomputed_trapezoidal_m,
+          traj_len_m: dc.trusted_trajectory_length_m,
+          peak_speed_mps: q.peak_gnss_speed.speed_mps,
+          peak_speed_time_s: q.peak_gnss_speed.time_s,
+          peak_speed_hacc_m: q.peak_gnss_speed.hacc_m,
+          min_hacc_m: q.hacc_m.min,
+          max_hacc_m: q.hacc_m.max,
+          hacc_ok_sec: haccOkSec,
+          hacc_trusted_rows: q.hacc_m.trusted_rows_le_thresh,
+          duration_s: q.duration_s,
+          row_count: q.row_count,
+          dt_mean_ms: q.dt_ms.mean,
+          dt_spike_count: q.dt_ms.count_ge_12ms,
+          siv_min: q.siv.min,
+          siv_max: q.siv.max,
+          fix_type_counts: { ...q.fix_type_counts },
+          gnss_median_interval_s: q.gnss_speed_update.median_sec_interval,
+          start_time_s: q.start_reference.start_time_s,
+          start_offset_m: q.start_reference.distance_offset_m,
+          start_found: Boolean(q.start_reference.found),
+          dvdt: {
+            max: gd.max,
+            max_time_s: gd.max_time_s,
+            min: gd.min,
+            min_time_s: gd.min_time_s,
+            abs_max: gd.abs_max,
+            abs_max_time_s: gd.abs_max_time_s
+          }
+        },
+        splits: s.splits.map((sp) => ({
+          start_m: sp.start_m,
+          end_m: sp.end_m,
+          elapsed_from_start_s: sp.elapsed_from_start_s,
+          abs_time_s: sp.abs_time_s,
+          segment_time_s: sp.segment_time_s,
+          avg_speed_mps: sp.avg_speed_mps,
+          max_gnss_speed_mps: sp.max_gnss_speed_mps,
+          mean_hacc_m: sp.mean_hacc_m,
+          is_partial: Boolean(sp.is_partial)
+        })),
+        series_lite: buildSeriesLite(s, result.series, rawFixTypeArr)
+      });
+
+      assertNoForbiddenKeys(record);
+      assertNoActivePinInValue(record);
+      return record;
+    }
+
+    function buildSummaryFromHistoryRun(run) {
+      const k = run.kpi || {};
+      const p = run.params || {};
+      const thrKey = `le_${Math.round(p.hacc_thresh || 5)}m_s`;
+      const reach = {};
+      reach[thrKey] = k.hacc_ok_sec ?? null;
+      return {
+        schema_version: k.schema_version || SCHEMA_VERSION,
+        source_file: run.source_name || run.title || "",
+        saved_history_meta: {
+          id: run.id,
+          saved_at: run.saved_at,
+          title: run.title,
+          tag: run.tag,
+          memo: run.memo || ""
+        },
+        params: {
+          split_m: p.split_m,
+          hacc_thresh: p.hacc_thresh,
+          start_speed: p.start_speed,
+          start_mode: p.start_mode,
+          comp_alpha: p.comp_alpha
+        },
+        quality: {
+          row_count: k.row_count ?? 0,
+          duration_s: k.duration_s ?? 0,
+          dt_ms: { mean: k.dt_mean_ms ?? null, count_ge_12ms: k.dt_spike_count ?? 0 },
+          fix_type_counts: k.fix_type_counts || {},
+          siv: { min: k.siv_min ?? 0, max: k.siv_max ?? 0 },
+          hacc_m: {
+            min: k.min_hacc_m ?? null,
+            max: k.max_hacc_m ?? null,
+            trusted_rows_le_thresh: k.hacc_trusted_rows ?? 0,
+            first_reach_s: reach
+          },
+          gnss_speed_update: { median_sec_interval: k.gnss_median_interval_s ?? null },
+          gnss_dvdt_10hz: { primary: k.dvdt || {} },
+          peak_gnss_speed: {
+            speed_mps: k.peak_speed_mps ?? 0,
+            time_s: k.peak_speed_time_s ?? null,
+            hacc_m: k.peak_speed_hacc_m ?? null
+          },
+          coord_privacy_check: { raw_coords_exported: false, history_lite_only: true },
+          start_reference: {
+            mode: p.start_mode || "speed",
+            threshold_mps: p.start_speed ?? 0.3,
+            found: Boolean(k.start_found),
+            start_time_s: k.start_time_s ?? 0,
+            distance_offset_m: k.start_offset_m ?? 0
+          }
+        },
+        distance_comparison: {
+          recomputed_trapezoidal_m: k.dist_t0_m ?? 0,
+          from_start_trapezoidal_m: k.dist_start_m ?? 0,
+          trusted_trajectory_length_m: k.traj_len_m ?? 0,
+          trusted_trajectory_hacc_thresh_m: p.hacc_thresh ?? 5
+        },
+        splits: Array.isArray(run.splits) ? run.splits : []
+      };
+    }
+
+    function onLiveResultUpdated(result) {
+      if (viewingHistoryRun) return;
+      el("saveRunSection").classList.remove("hidden");
+      const src = result.summary.source_file || "";
+      if (src !== lastAutoTitleSource) {
+        lastAutoTitleSource = src;
+        const base = src.replace(/\.csv$/i, "") || "sprint";
+        el("saveRunTitle").value = base;
+        el("saveRunMsg").classList.add("hidden");
+      }
+      const fp = computeRunFingerprint(result.summary);
+      const dup = historyRuns.some((r) => r.fingerprint === fp);
+      if (dup) {
+        showBannerMsg("saveRunMsg", "同じ条件のデータが既に履歴に保存されています（保存ボタンを押すと追加確認が出ます）。", "warn");
+      }
+    }
+
+    function clearHistoryViewingMode() {
+      viewingHistoryRun = null;
+      el("historyViewBanner").classList.add("hidden");
+      el("restoreLiveBtn").classList.add("hidden");
+      el("paramDetails").classList.remove("hidden");
+    }
+
+    function switchTab(tabName) {
+      const isHist = tabName === "history";
+      el("tabMeasureBtn").classList.toggle("active", !isHist);
+      el("tabMeasureBtn").setAttribute("aria-selected", String(!isHist));
+      el("tabHistoryBtn").classList.toggle("active", isHist);
+      el("tabHistoryBtn").setAttribute("aria-selected", String(isHist));
+      el("measureView").classList.toggle("hidden", isHist);
+      el("historyView").classList.toggle("hidden", !isHist);
+      if (isHist) {
+        renderHistoryList();
+        renderComparePanel();
+      } else {
+        if (viewingHistoryRun) renderHistoryDetailCharts(viewingHistoryRun);
+        else if (currentResult) renderCharts(currentResult);
+      }
+    }
+
+    function renderHistoryDetailCharts(run) {
+      const sl = run.series_lite;
+      if (!sl || !Array.isArray(sl.t_s) || sl.t_s.length < 2) return;
+      const t = sl.t_s;
+      const xMin = t[0];
+      const xMax = t[t.length - 1];
+      const hThresh = run.params.hacc_thresh || 5.0;
+      const gnssSpeed = sl.gnss_speed_mps;
+      const speedMa = sl.speed_ma_mps && sl.speed_ma_mps.length === t.length ? sl.speed_ma_mps : gnssSpeed;
+      const distT0 = sl.dist_t0_m && sl.dist_t0_m.length === t.length ? sl.dist_t0_m : [];
+      const distStart = sl.dist_start_m ? sl.dist_start_m.map((v) => (v === null ? NaN : v)) : [];
+      const haccM = sl.hacc_m || [];
+      const siv = sl.siv && sl.siv.length === t.length ? sl.siv : new Array(t.length).fill(0);
+
+      // 1. Speed
+      {
+        const { ctx, w, h } = setupCanvas(el("canvasSpeed"), 205);
+        const pad = { left: 46, right: 12, top: 10, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const [yMin, yMax] = [0, Math.max(1, arrayMax(gnssSpeed) * 1.12)];
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+        const toY = (y) => pad.top + ph - ((y - yMin) / (yMax - yMin || 1)) * ph;
+        shadeUntrustedHacc(ctx, pad, pw, ph, t, haccM, hThresh, toX);
+        drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, "time_s", "m/s");
+        strokeSeries(ctx, t, gnssSpeed, toX, toY, "#7fb3d5", 1.1);
+        strokeSeries(ctx, t, speedMa, toX, toY, "#0b3c5d", 2.0);
+        if (run.kpi.peak_speed_time_s !== null && run.kpi.peak_speed_mps !== null) {
+          ctx.fillStyle = "#d62728";
+          ctx.beginPath(); ctx.arc(toX(run.kpi.peak_speed_time_s), toY(run.kpi.peak_speed_mps), 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 2. Distance
+      {
+        const { ctx, w, h } = setupCanvas(el("canvasDist"), 195);
+        const pad = { left: 46, right: 12, top: 10, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const maxD = distT0.length > 0 ? arrayMax(distT0) : (run.kpi.dist_t0_m || 1);
+        const [yMin, yMax] = [0, Math.max(1, maxD * 1.12)];
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+        const toY = (y) => pad.top + ph - ((y - yMin) / (yMax - yMin || 1)) * ph;
+        shadeUntrustedHacc(ctx, pad, pw, ph, t, haccM, hThresh, toX);
+        drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, "time_s", "m");
+        if (distT0.length === t.length) strokeSeries(ctx, t, distT0, toX, toY, "#2ca02c", 1.8);
+        if (distStart.length === t.length) strokeSeries(ctx, t, distStart, toX, toY, "#117864", 1.5, [5, 3]);
+        if (run.kpi.start_time_s !== null && run.kpi.start_time_s !== undefined) {
+          const sx = toX(run.kpi.start_time_s);
+          ctx.save();
+          ctx.strokeStyle = "#555"; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, pad.top + ph); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#334155"; ctx.font = "9px sans-serif"; ctx.textAlign = "left";
+          const off = Number(run.kpi.start_offset_m || 0).toFixed(2);
+          ctx.fillText(`Start ${Number(run.kpi.start_time_s).toFixed(2)}s (+${off}m)`, Math.min(sx + 3, pad.left + pw - 95), pad.top + 10);
+          for (const sp of (run.splits || [])) {
+            if (sp.is_partial) continue;
+            const tx = toX(sp.abs_time_s);
+            ctx.strokeStyle = "#ff7f0e"; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+            ctx.beginPath(); ctx.moveTo(tx, pad.top); ctx.lineTo(tx, pad.top + ph); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#c2410c"; ctx.font = "9px sans-serif";
+            ctx.fillText(`${Math.round(sp.end_m)}m`, tx + 2, toY(sp.end_m) - 2);
+          }
+          ctx.restore();
+        }
+      }
+
+      // 3. hAcc & SIV
+      {
+        const { ctx, w, h } = setupCanvas(el("canvasHacc"), 185);
+        const pad = { left: 46, right: 40, top: 10, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const validH = haccM.filter((v) => v >= 0);
+        const hMax = Math.max(hThresh * 1.5, validH.length > 0 ? arrayMax(validH) * 1.05 : 10);
+        const sMin = Math.max(0, Math.floor(arrayMin(siv)) - 0.5);
+        const sMax = Math.ceil(arrayMax(siv)) + 0.5;
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+        const toYh = (y) => pad.top + ph - (y / (hMax || 1)) * ph;
+        const toYs = (y) => pad.top + ph - ((y - sMin) / (sMax - sMin || 1)) * ph;
+        shadeUntrustedHacc(ctx, pad, pw, ph, t, haccM, hThresh, toX);
+        drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, 0, hMax, "time_s", "hAcc(m)", "#d62728");
+        strokeSeries(ctx, t, haccM.map((v) => (v >= 0 ? v : NaN)), toX, toYh, "#d62728", 1.5);
+        const thY = toYh(hThresh);
+        ctx.save(); ctx.strokeStyle = "#d62728"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.left, thY); ctx.lineTo(pad.left + pw, thY); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.strokeStyle = "#9467bd"; ctx.lineWidth = 1.4; ctx.beginPath();
+        for (let i = 0; i < t.length; i++) {
+          const x = toX(t[i]), y = toYs(siv[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else { ctx.lineTo(x, toYs(siv[i - 1])); ctx.lineTo(x, y); }
+        }
+        ctx.stroke(); ctx.restore();
+        ctx.fillStyle = "#9467bd"; ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        for (let sv = Math.ceil(sMin); sv <= Math.floor(sMax); sv++) {
+          ctx.fillText(String(sv), pad.left + pw + 5, toYs(sv));
+        }
+      }
+
+      // 4. Trajectory omitted for stored history runs
+      {
+        const { ctx, w, h } = setupCanvas(el("canvasTraj"), 120);
+        ctx.fillStyle = "#64748b";
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("履歴保存データ（軽量版）のため相対軌跡は省略しています", w / 2, h / 2 - 8);
+        ctx.font = "11px sans-serif";
+        ctx.fillText("（生座標・原点座標は保存されていません）", w / 2, h / 2 + 12);
+      }
+    }
+
+    function showHistoryDetail(run) {
+      viewingHistoryRun = run;
+      const k = run.kpi || {};
+      const p = run.params || {};
+      el("kpiSection").classList.remove("hidden");
+      el("splitSection").classList.remove("hidden");
+      el("chartsSection").classList.remove("hidden");
+      el("exportSection").classList.remove("hidden");
+      el("saveRunSection").classList.add("hidden");
+      el("imuDetails").classList.add("hidden");
+      el("paramDetails").classList.add("hidden");
+      el("historyViewBanner").classList.remove("hidden");
+      el("historyViewBannerText").textContent = `履歴データ閲覧中: ${run.title}（${formatDateShort(run.saved_at)} / ${run.tag}）`;
+      el("restoreLiveBtn").classList.toggle("hidden", !currentResult);
+
+      el("sourceLabel").textContent = `[履歴] ${run.title}`;
+      el("kpiDistStart").textContent = `${Number(k.dist_start_m || 0).toFixed(2)} m`;
+      el("kpiDistT0").textContent = `t=0: ${Number(k.dist_t0_m || 0).toFixed(2)} m / 軌跡: ${Number(k.traj_len_m || 0).toFixed(2)} m`;
+      el("kpiPeakMps").textContent = `${Number(k.peak_speed_mps || 0).toFixed(3)} m/s`;
+      el("kpiPeakKmh").textContent = `${(Number(k.peak_speed_mps || 0) * 3.6).toFixed(2)} km/h @ ${k.peak_speed_time_s ?? "-"}s`;
+      el("kpiHaccMin").textContent = k.min_hacc_m !== null && k.min_hacc_m !== undefined ? `${Number(k.min_hacc_m).toFixed(2)} m` : "-";
+      el("kpiHaccReach").textContent = `<= ${p.hacc_thresh}m: ${k.hacc_ok_sec !== null && k.hacc_ok_sec !== undefined ? k.hacc_ok_sec + "s" : "未到達"}`;
+      el("kpiDuration").textContent = `${Number(k.duration_s || 0).toFixed(2)} s`;
+      el("kpiRows").textContent = `${k.row_count ?? 0} 行 / dt平均 ${k.dt_mean_ms ?? "-"}ms`;
+
+      const pills = el("qualityPills");
+      pills.innerHTML = "";
+      const addPill = (text, cls = "") => {
+        const span = document.createElement("span");
+        span.className = cls ? `pill ${cls}` : "pill";
+        span.textContent = text;
+        pills.appendChild(span);
+      };
+      const fc = k.fix_type_counts || {};
+      addPill(Object.entries(fc).map(([fk, fv]) => `fix${fk}:${fv}`).join(" ") || "fix:-", fc["3"] > 0 ? "good" : "warn");
+      addPill(`SIV ${k.siv_min ?? "-"}–${k.siv_max ?? "-"}`);
+      addPill(`GNSS ${k.gnss_median_interval_s ?? "-"}s 間隔`);
+      addPill(`dt>=12ms: ${k.dt_spike_count ?? 0}回`);
+      addPill(`Start: ${p.start_mode || "speed"}@${k.start_time_s ?? 0}s`);
+      addPill(`履歴閲覧`, "warn");
+
+      const gd = k.dvdt || {};
+      el("dvdtLine").textContent = `10Hz dv/dt (w=3): max +${gd.max ?? "-"} m/s² @ ${gd.max_time_s ?? "-"}s / min ${gd.min ?? "-"} m/s² @ ${gd.min_time_s ?? "-"}s / abs_max ${gd.abs_max ?? "-"} m/s²`;
+      el("splitMeta").textContent = `0m/0s = ${k.start_time_s ?? 0}s (offset ${k.start_offset_m ?? 0}m)`;
+
+      const tbody = el("splitTbody");
+      tbody.innerHTML = "";
+      const splits = Array.isArray(run.splits) ? run.splits : [];
+      if (splits.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 8;
+        td.style.textAlign = "center";
+        td.style.color = "var(--muted)";
+        td.textContent = "到達区間なし";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        for (const sp of splits) {
+          const tr = document.createElement("tr");
+          if (sp.is_partial) tr.className = "partial";
+          const vals = [
+            `${Number(sp.start_m).toFixed(1)}–${Number(sp.end_m).toFixed(3)}`,
+            Number(sp.elapsed_from_start_s).toFixed(3),
+            Number(sp.abs_time_s).toFixed(3),
+            Number(sp.segment_time_s).toFixed(3),
+            Number(sp.avg_speed_mps).toFixed(3),
+            Number(sp.max_gnss_speed_mps).toFixed(3),
+            sp.mean_hacc_m !== null && sp.mean_hacc_m !== undefined ? Number(sp.mean_hacc_m).toFixed(2) : "-",
+            sp.is_partial ? "参考(端数)" : ""
+          ];
+          for (const txt of vals) {
+            const td = document.createElement("td");
+            td.textContent = txt;
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+
+      switchTab("measure");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function restoreLiveAnalysisView() {
+      if (!currentResult) {
+        clearHistoryViewingMode();
+        return;
+      }
+      clearHistoryViewingMode();
+      updateUiWithResult(currentResult);
+    }
+
+    function getFilteredSortedRuns() {
+      const tagFilter = el("historyTagFilter").value;
+      const sortMode = el("historySortSelect").value;
+      const list = historyRuns.filter((r) => tagFilter === "ALL" || r.tag === tagFilter);
+      list.sort((a, b) => {
+        if (sortMode === "peak_desc") {
+          return Number((b.kpi && b.kpi.peak_speed_mps) || 0) - Number((a.kpi && a.kpi.peak_speed_mps) || 0);
+        }
+        if (sortMode === "dist_desc") {
+          return Number((b.kpi && b.kpi.dist_start_m) || 0) - Number((a.kpi && a.kpi.dist_start_m) || 0);
+        }
+        return String(b.saved_at || "").localeCompare(String(a.saved_at || ""));
+      });
+      return list;
+    }
+
+    function estimateHistorySizeKb() {
+      try {
+        const bytes = new TextEncoder().encode(JSON.stringify(historyRuns)).byteLength;
+        return bytes / 1024;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function updateHistoryTabCount() {
+      el("historyTabCount").textContent = String(historyRuns.length);
+    }
+
+    function renderHistoryList() {
+      updateHistoryTabCount();
+      const approxKb = estimateHistorySizeKb();
+      const filtered = getFilteredSortedRuns();
+      el("historyCountSummary").textContent = `${filtered.length} / ${historyRuns.length} 件（概算 ${approxKb.toFixed(1)} KB）`;
+      const container = el("historyList");
+      container.innerHTML = "";
+
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = historyRuns.length === 0
+          ? "まだ履歴が保存されていません。「計測・解析」タブで BLE 回収または CSV 読込後に保存できます。"
+          : "該当タグの履歴はありません。";
+        container.appendChild(empty);
+        return;
+      }
+
+      for (const run of filtered) {
+        const selIdx = selectedCompareIds.indexOf(run.id);
+        const card = document.createElement("div");
+        card.className = selIdx >= 0 ? "run-card selected" : "run-card";
+
+        const head = document.createElement("div");
+        head.className = "run-head";
+
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.className = "run-chk";
+        chk.checked = selIdx >= 0;
+        chk.setAttribute("aria-label", `${run.title} を比較に選択`);
+        chk.addEventListener("change", () => {
+          if (chk.checked) {
+            if (selectedCompareIds.length >= 3) {
+              chk.checked = false;
+              showBannerMsg("historyListMsg", "比較に選べるのは最大 3 本までです。他の選択を外してください。", "warn");
+              return;
+            }
+            if (!selectedCompareIds.includes(run.id)) selectedCompareIds.push(run.id);
+          } else {
+            selectedCompareIds = selectedCompareIds.filter((id) => id !== run.id);
+          }
+          el("historyListMsg").classList.add("hidden");
+          renderHistoryList();
+          renderComparePanel();
+        });
+
+        const info = document.createElement("div");
+        info.className = "run-info";
+
+        const titleRow = document.createElement("div");
+        titleRow.className = "run-title-row";
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "run-title";
+        titleSpan.textContent = run.title || "(無題)";
+        titleRow.appendChild(titleSpan);
+
+        const tagSpan = document.createElement("span");
+        tagSpan.className = "run-tag";
+        tagSpan.textContent = run.tag || "その他";
+        titleRow.appendChild(tagSpan);
+
+        if (selIdx >= 0) {
+          const st = COMPARE_STYLES[selIdx];
+          const slot = document.createElement("span");
+          slot.className = "run-slot";
+          slot.style.background = st.color;
+          slot.textContent = st.label;
+          titleRow.appendChild(slot);
+        }
+
+        const sub = document.createElement("div");
+        sub.className = "run-sub";
+        sub.textContent = `${formatDateShort(run.saved_at)} / ${run.source_name || ""}`;
+
+        const k = run.kpi || {};
+        const stats = document.createElement("div");
+        stats.className = "run-stats";
+        const stTexts = [
+          `距離 ${Number(k.dist_start_m || 0).toFixed(2)}m`,
+          `最大 ${Number(k.peak_speed_mps || 0).toFixed(3)}m/s (${(Number(k.peak_speed_mps || 0) * 3.6).toFixed(1)}km/h)`,
+          `最小hAcc ${k.min_hacc_m !== null && k.min_hacc_m !== undefined ? Number(k.min_hacc_m).toFixed(2) + "m" : "-"}`
+        ];
+        for (const t of stTexts) {
+          const sp = document.createElement("span");
+          sp.textContent = t;
+          stats.appendChild(sp);
+        }
+
+        info.appendChild(titleRow);
+        info.appendChild(sub);
+        info.appendChild(stats);
+
+        if (run.memo) {
+          const memoDiv = document.createElement("div");
+          memoDiv.className = "run-memo";
+          memoDiv.textContent = run.memo;
+          info.appendChild(memoDiv);
+        }
+
+        head.appendChild(chk);
+        head.appendChild(info);
+        card.appendChild(head);
+
+        const actions = document.createElement("div");
+        actions.className = "run-actions";
+
+        const detailBtn = document.createElement("button");
+        detailBtn.type = "button";
+        detailBtn.className = "btn-secondary btn-sm";
+        detailBtn.textContent = "詳細表示";
+        detailBtn.addEventListener("click", () => showHistoryDetail(run));
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn-secondary btn-sm";
+        editBtn.textContent = editingRunId === run.id ? "編集を閉じる" : "編集";
+        editBtn.addEventListener("click", () => {
+          editingRunId = editingRunId === run.id ? null : run.id;
+          renderHistoryList();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger btn-sm";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", async () => {
+          if (!window.confirm(`「${run.title}」を端末履歴から削除しますか？`)) return;
+          try {
+            await dbDeleteRun(run.id);
+            historyRuns = historyRuns.filter((r) => r.id !== run.id);
+            selectedCompareIds = selectedCompareIds.filter((id) => id !== run.id);
+            if (viewingHistoryRun && viewingHistoryRun.id === run.id) restoreLiveAnalysisView();
+            if (editingRunId === run.id) editingRunId = null;
+            renderHistoryList();
+            renderComparePanel();
+            showBannerMsg("historyListMsg", "1 件削除しました。", "ok");
+          } catch (err) {
+            showBannerMsg("historyListMsg", `削除エラー: ${err.message || err}`, "err");
+          }
+        });
+
+        actions.appendChild(detailBtn);
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        card.appendChild(actions);
+
+        if (editingRunId === run.id) {
+          const editBox = document.createElement("div");
+          editBox.className = "run-edit-box";
+
+          const g = document.createElement("div");
+          g.className = "save-grid";
+          g.style.marginBottom = "0";
+
+          const fTitle = document.createElement("div");
+          fTitle.className = "field";
+          const lTitle = document.createElement("label");
+          lTitle.textContent = "タイトル";
+          const iTitle = document.createElement("input");
+          iTitle.type = "text";
+          iTitle.maxLength = 80;
+          iTitle.value = run.title || "";
+          fTitle.appendChild(lTitle);
+          fTitle.appendChild(iTitle);
+
+          const fTag = document.createElement("div");
+          fTag.className = "field";
+          const lTag = document.createElement("label");
+          lTag.textContent = "タグ";
+          const sTag = document.createElement("select");
+          for (const t of HISTORY_TAGS) {
+            const opt = document.createElement("option");
+            opt.value = t;
+            opt.textContent = t;
+            if (t === run.tag) opt.selected = true;
+            sTag.appendChild(opt);
+          }
+          fTag.appendChild(lTag);
+          fTag.appendChild(sTag);
+
+          g.appendChild(fTitle);
+          g.appendChild(fTag);
+
+          const fMemo = document.createElement("div");
+          fMemo.className = "field";
+          const lMemo = document.createElement("label");
+          lMemo.textContent = "メモ";
+          const tMemo = document.createElement("textarea");
+          tMemo.maxLength = 500;
+          tMemo.value = run.memo || "";
+          fMemo.appendChild(lMemo);
+          fMemo.appendChild(tMemo);
+
+          const btnBar = document.createElement("div");
+          btnBar.style.display = "flex";
+          btnBar.style.gap = "6px";
+
+          const saveEditBtn = document.createElement("button");
+          saveEditBtn.type = "button";
+          saveEditBtn.className = "btn-primary btn-sm";
+          saveEditBtn.textContent = "変更を保存";
+          saveEditBtn.addEventListener("click", async () => {
+            try {
+              const updated = {
+                ...run,
+                title: iTitle.value.trim() || run.title || "(無題)",
+                tag: HISTORY_TAGS.includes(sTag.value) ? sTag.value : "その他",
+                memo: tMemo.value.trim()
+              };
+              await dbPutRun(updated);
+              const idx = historyRuns.findIndex((r) => r.id === run.id);
+              if (idx >= 0) historyRuns[idx] = updated;
+              editingRunId = null;
+              renderHistoryList();
+              renderComparePanel();
+              showBannerMsg("historyListMsg", "メタ情報を更新しました。", "ok");
+            } catch (err) {
+              showBannerMsg("historyListMsg", `更新エラー: ${err.message || err}`, "err");
+            }
+          });
+
+          const cancelEditBtn = document.createElement("button");
+          cancelEditBtn.type = "button";
+          cancelEditBtn.className = "btn-secondary btn-sm";
+          cancelEditBtn.textContent = "キャンセル";
+          cancelEditBtn.addEventListener("click", () => {
+            editingRunId = null;
+            renderHistoryList();
+          });
+
+          btnBar.appendChild(saveEditBtn);
+          btnBar.appendChild(cancelEditBtn);
+          editBox.appendChild(g);
+          editBox.appendChild(fMemo);
+          editBox.appendChild(btnBar);
+          card.appendChild(editBox);
+        }
+
+        container.appendChild(card);
+      }
+    }
+
+    function getSelectedCompareRuns() {
+      const runs = [];
+      const aliveIds = [];
+      for (const id of selectedCompareIds) {
+        const found = historyRuns.find((r) => r.id === id);
+        if (found) { runs.push(found); aliveIds.push(id); }
+      }
+      selectedCompareIds = aliveIds;
+      return runs;
+    }
+
+    function interpReachTimeFromRun(run, targetDistM) {
+      if (!run) return null;
+      const splits = Array.isArray(run.splits) ? run.splits : [];
+      for (const sp of splits) {
+        if (Math.abs(Number(sp.end_m) - targetDistM) < 1e-4) {
+          return Number(sp.elapsed_from_start_s);
+        }
+      }
+      const sl = run.series_lite;
+      if (!sl || !Array.isArray(sl.dist_start_m) || !Array.isArray(sl.t_start_s)) return null;
+      const pts = [];
+      for (let i = 0; i < sl.dist_start_m.length; i++) {
+        const d = sl.dist_start_m[i];
+        const ts = sl.t_start_s[i];
+        if (d !== null && ts !== null && Number.isFinite(d) && Number.isFinite(ts) && d >= 0) {
+          pts.push([d, ts]);
+        }
+      }
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i][0] >= targetDistM) {
+          const denom = pts[i][0] - pts[i - 1][0];
+          const frac = denom > 0 ? (targetDistM - pts[i - 1][0]) / denom : 0;
+          return pts[i - 1][1] + frac * (pts[i][1] - pts[i - 1][1]);
+        }
+      }
+      return null;
+    }
+
+    function makeDeltaSpan(diff, digits, unit, lowerIsBetter) {
+      if (diff === null || !Number.isFinite(diff)) {
+        const s = document.createElement("span");
+        s.className = "delta-flat";
+        s.textContent = "—";
+        return s;
+      }
+      const s = document.createElement("span");
+      const eps = Math.pow(10, -digits) * 0.5;
+      const sign = diff > 0 ? "+" : "";
+      if (Math.abs(diff) < eps) s.className = "delta-flat";
+      else if (lowerIsBetter) s.className = diff < 0 ? "delta-good" : "delta-bad";
+      else s.className = diff > 0 ? "delta-good" : "delta-bad";
+      s.textContent = `(${sign}${diff.toFixed(digits)}${unit})`;
+      return s;
+    }
+
+    function drawCompareSpeedChart(runs) {
+      const canvas = el("canvasCompareSpeed");
+      const legend = el("compareLegend");
+      legend.innerHTML = "";
+      const showRaw = el("cmpShowRawChk").checked;
+      const isDist = compareXAxisMode === "dist";
+
+      const seriesList = runs.map((run, idx) => {
+        const st = COMPARE_STYLES[idx];
+        const sl = run.series_lite || {};
+        const tStart = sl.t_start_s || [];
+        const dStart = sl.dist_start_m || [];
+        const vRaw = sl.gnss_speed_mps || [];
+        const vMa = sl.speed_ma_mps && sl.speed_ma_mps.length === vRaw.length ? sl.speed_ma_mps : vRaw;
+        const xs = [];
+        const ys = [];
+        const yRaw = [];
+        for (let i = 0; i < vRaw.length; i++) {
+          const x = isDist ? dStart[i] : tStart[i];
+          if (x === null || x === undefined || !Number.isFinite(x)) continue;
+          if (isDist && x < 0) continue;
+          xs.push(x);
+          ys.push(vMa[i]);
+          yRaw.push(vRaw[i]);
+        }
+        // Peak marker (prefer max of raw gnss speed index matching kpi)
+        let peakX = null;
+        let peakY = null;
+        let bestRawIdx = -1;
+        for (let i = 0; i < yRaw.length; i++) {
+          if (bestRawIdx < 0 || yRaw[i] > yRaw[bestRawIdx]) bestRawIdx = i;
+        }
+        if (bestRawIdx >= 0) {
+          peakX = xs[bestRawIdx];
+          peakY = showRaw ? yRaw[bestRawIdx] : ys[bestRawIdx];
+        }
+
+        const item = document.createElement("span");
+        const sw = document.createElement("i");
+        sw.className = "sw";
+        sw.style.background = "transparent";
+        sw.style.height = "0";
+        sw.style.width = "16px";
+        sw.style.borderTop = idx === 0
+          ? `2.5px solid ${st.color}`
+          : idx === 1
+            ? `2.5px dashed ${st.color}`
+            : `2.5px dotted ${st.color}`;
+        const label = document.createElement("span");
+        label.textContent = `${st.label}: ${run.title}`;
+        item.appendChild(sw);
+        item.appendChild(label);
+        legend.appendChild(item);
+
+        return { st, xs, ys, yRaw, peakX, peakY, run };
+      });
+
+      const { ctx, w, h } = setupCanvas(canvas, 225);
+      const pad = { left: 46, right: 14, top: 14, bottom: 30 };
+      const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+
+      let xMin = Infinity, xMax = -Infinity, yMax = 1;
+      for (const s of seriesList) {
+        if (s.xs.length === 0) continue;
+        const mn = arrayMin(s.xs), mx = arrayMax(s.xs);
+        if (mn < xMin) xMin = mn;
+        if (mx > xMax) xMax = mx;
+        const ym = showRaw ? Math.max(arrayMax(s.ys), arrayMax(s.yRaw)) : arrayMax(s.ys);
+        if (ym > yMax) yMax = ym;
+      }
+      if (!Number.isFinite(xMin) || !Number.isFinite(xMax)) {
+        ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("比較可能な時系列データがありません", w / 2, h / 2);
+        return;
+      }
+      if (isDist) xMin = 0;
+      yMax *= 1.15;
+      const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+      const toY = (y) => pad.top + ph - (y / (yMax || 1)) * ph;
+
+      drawGridAndAxes(
+        ctx, pad, pw, ph, xMin, xMax, 0, yMax,
+        isDist ? "Start 基準距離 (m)" : "Start 基準時間 (s)",
+        "m/s"
+      );
+
+      // Start line (x = 0)
+      if (xMin < 0 && xMax > 0) {
+        const sx = toX(0);
+        ctx.save(); ctx.strokeStyle = "#64748b"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, pad.top + ph); ctx.stroke();
+        ctx.restore();
+      }
+
+      if (showRaw) {
+        for (const s of seriesList) {
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          strokeSeries(ctx, s.xs, s.yRaw, toX, toY, s.st.color, 1.0, s.st.dash);
+          ctx.restore();
+        }
+      }
+
+      for (const s of seriesList) {
+        strokeSeries(ctx, s.xs, s.ys, toX, toY, s.st.color, s.st.width, s.st.dash);
+      }
+
+      // Peak markers
+      for (let i = 0; i < seriesList.length; i++) {
+        const s = seriesList[i];
+        if (s.peakX === null || s.peakY === null) continue;
+        const px = toX(s.peakX);
+        const py = toY(s.peakY);
+        ctx.fillStyle = s.st.color;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = s.st.color;
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = px > pad.left + pw - 56 ? "right" : "left";
+        const dx = px > pad.left + pw - 56 ? -6 : 6;
+        const dy = -4 - (i * 10);
+        const pkSpeed = Number((s.run.kpi && s.run.kpi.peak_speed_mps) || s.peakY).toFixed(2);
+        ctx.fillText(`${pkSpeed}`, px + dx, Math.max(pad.top + 9, py + dy));
+      }
+
+      el("compareAxisNote").textContent = showRaw
+        ? "主線: 移動平均速度 (speed_ma_mps) / 薄線: 生 10Hz 速度 / 丸印: ピーク位置"
+        : "主線: 移動平均速度 (speed_ma_mps) / 丸印: ピーク位置（数値はピーク gnss_speed_mps）";
+    }
+
+    function renderCompareSummaryTable(runs) {
+      const thead = el("compareSummaryThead");
+      const tbody = el("compareSummaryTbody");
+      thead.innerHTML = "";
+      tbody.innerHTML = "";
+
+      const hr = document.createElement("tr");
+      const firstTh = document.createElement("th");
+      firstTh.textContent = "項目";
+      hr.appendChild(firstTh);
+      runs.forEach((run, i) => {
+        const th = document.createElement("th");
+        th.style.color = COMPARE_STYLES[i].color;
+        th.textContent = i === 0 ? `${COMPARE_STYLES[i].label}` : `${COMPARE_STYLES[i].label} (差)`;
+        hr.appendChild(th);
+      });
+      thead.appendChild(hr);
+
+      const base = runs[0];
+      const addRow = (label, valueGetter, opts = {}) => {
+        const tr = document.createElement("tr");
+        const td0 = document.createElement("td");
+        td0.textContent = label;
+        tr.appendChild(td0);
+        const baseVal = valueGetter(base);
+        runs.forEach((run, idx) => {
+          const td = document.createElement("td");
+          const val = valueGetter(run);
+          if (opts.textOnly) {
+            td.textContent = val || "—";
+          } else if (val === null || val === undefined || !Number.isFinite(val)) {
+            td.textContent = "—";
+          } else {
+            const mainSpan = document.createElement("span");
+            mainSpan.textContent = `${val.toFixed(opts.digits ?? 3)}${opts.unit || ""}`;
+            td.appendChild(mainSpan);
+            if (idx > 0 && baseVal !== null && baseVal !== undefined && Number.isFinite(baseVal)) {
+              td.appendChild(document.createTextNode(" "));
+              td.appendChild(makeDeltaSpan(val - baseVal, opts.digits ?? 3, "", Boolean(opts.lowerIsBetter)));
+            }
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      };
+
+      addRow("タイトル", (r) => r.title, { textOnly: true });
+      addRow("タグ", (r) => r.tag, { textOnly: true });
+      addRow("距離 (Start基準)", (r) => r.kpi.dist_start_m, { digits: 2, unit: " m", lowerIsBetter: false });
+      addRow("ピーク速度 (m/s)", (r) => r.kpi.peak_speed_mps, { digits: 3, unit: "", lowerIsBetter: false });
+      addRow("ピーク速度 (km/h)", (r) => (r.kpi.peak_speed_mps !== null ? r.kpi.peak_speed_mps * 3.6 : null), { digits: 2, unit: "", lowerIsBetter: false });
+      addRow("ピーク到達 (Start基準s)", (r) => (r.kpi.peak_speed_time_s !== null && r.kpi.start_time_s !== null ? r.kpi.peak_speed_time_s - r.kpi.start_time_s : null), { digits: 3, unit: " s", lowerIsBetter: true });
+      addRow("hAcc<=thresh 到達", (r) => r.kpi.hacc_ok_sec, { digits: 3, unit: " s", lowerIsBetter: true });
+      addRow("最小 hAcc", (r) => r.kpi.min_hacc_m, { digits: 2, unit: " m", lowerIsBetter: true });
+      addRow("計測時間", (r) => r.kpi.duration_s, { digits: 2, unit: " s", lowerIsBetter: true });
+
+      const maxDist = Math.max(...runs.map((r) => Number(r.kpi.dist_start_m || 0)));
+      const milestones = [];
+      for (let d = 10; d <= Math.min(100, Math.floor(maxDist + 1e-6)); d += 10) milestones.push(d);
+      for (const d of milestones) {
+        addRow(`${d}m 到達 (s)`, (r) => interpReachTimeFromRun(r, d), { digits: 3, unit: "", lowerIsBetter: true });
+      }
+    }
+
+    function renderCompareSplitTable(runs) {
+      const thead = el("compareSplitThead");
+      const tbody = el("compareSplitTbody");
+      thead.innerHTML = "";
+      tbody.innerHTML = "";
+
+      const splitVals = runs.map((r) => Number((r.params && r.params.split_m) || 0));
+      const sameSplitM = splitVals.every((v) => v > 0 && Math.abs(v - splitVals[0]) < 1e-6);
+      el("compareSplitNote").textContent = sameSplitM
+        ? `（split_m=${splitVals[0]}m 一致 / 基準比: 緑=速い・赤=遅い）`
+        : `（注: split_m 不一致 [${splitVals.join("m / ")}m] のため完全一致区間のみ表示）`;
+
+      const hr = document.createElement("tr");
+      const th0 = document.createElement("th");
+      th0.textContent = "区間 (m)";
+      hr.appendChild(th0);
+      runs.forEach((run, i) => {
+        const thT = document.createElement("th");
+        thT.style.color = COMPARE_STYLES[i].color;
+        thT.textContent = `${COMPARE_STYLES[i].label} 時間(s)`;
+        const thV = document.createElement("th");
+        thV.style.color = COMPARE_STYLES[i].color;
+        thV.textContent = `${COMPARE_STYLES[i].label} 平均(m/s)`;
+        hr.appendChild(thT);
+        hr.appendChild(thV);
+      });
+      thead.appendChild(hr);
+
+      // Collect unique interval keys across selected runs
+      const keyMap = new Map();
+      for (const run of runs) {
+        for (const sp of (run.splits || [])) {
+          if (sp.is_partial) continue;
+          const k = `${Number(sp.start_m).toFixed(3)}-${Number(sp.end_m).toFixed(3)}`;
+          if (!keyMap.has(k)) keyMap.set(k, { start_m: Number(sp.start_m), end_m: Number(sp.end_m), label: `${Number(sp.start_m).toFixed(0)}–${Number(sp.end_m).toFixed(0)}` });
+        }
+      }
+      const keys = Array.from(keyMap.values()).sort((a, b) => a.start_m - b.start_m || a.end_m - b.end_m);
+
+      const findMatch = (run, target) => (run.splits || []).find((sp) =>
+        !sp.is_partial &&
+        Math.abs(Number(sp.start_m) - target.start_m) < 1e-3 &&
+        Math.abs(Number(sp.end_m) - target.end_m) < 1e-3
+      ) || null;
+
+      if (keys.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 1 + runs.length * 2;
+        td.style.textAlign = "center";
+        td.style.color = "var(--muted)";
+        td.textContent = "比較できる完全区間（端数以外）がありません";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const target of keys) {
+        const tr = document.createElement("tr");
+        const tdLbl = document.createElement("td");
+        tdLbl.textContent = target.label;
+        tr.appendChild(tdLbl);
+        const baseSp = findMatch(runs[0], target);
+
+        runs.forEach((run, idx) => {
+          const sp = findMatch(run, target);
+          const tdT = document.createElement("td");
+          const tdV = document.createElement("td");
+          if (!sp) {
+            tdT.textContent = "—";
+            tdV.textContent = "—";
+          } else {
+            const tVal = Number(sp.segment_time_s);
+            const vVal = Number(sp.avg_speed_mps);
+            tdT.appendChild(document.createTextNode(tVal.toFixed(3)));
+            tdV.appendChild(document.createTextNode(vVal.toFixed(3)));
+            if (idx > 0 && baseSp && sameSplitM) {
+              tdT.appendChild(document.createTextNode(" "));
+              tdT.appendChild(makeDeltaSpan(tVal - Number(baseSp.segment_time_s), 3, "", true));
+              tdV.appendChild(document.createTextNode(" "));
+              tdV.appendChild(makeDeltaSpan(vVal - Number(baseSp.avg_speed_mps), 3, "", false));
+            }
+          }
+          tr.appendChild(tdT);
+          tr.appendChild(tdV);
+        });
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderComparePanel() {
+      const runs = getSelectedCompareRuns();
+      el("compareCountLabel").textContent = `${runs.length} / 3 選択`;
+      const ready = runs.length >= 2;
+      el("compareEmptyNote").classList.toggle("hidden", ready);
+      el("compareBody").classList.toggle("hidden", !ready);
+      if (!ready) return;
+
+      const chips = el("compareChips");
+      chips.innerHTML = "";
+      runs.forEach((run, idx) => {
+        const st = COMPARE_STYLES[idx];
+        const chip = document.createElement("span");
+        chip.className = "compare-chip";
+        chip.style.borderColor = st.color;
+        const dot = document.createElement("i");
+        dot.className = "sw dot";
+        dot.style.background = st.color;
+        const txt = document.createElement("span");
+        txt.textContent = `${st.label}: ${run.title}`;
+        chip.appendChild(dot);
+        chip.appendChild(txt);
+        chips.appendChild(chip);
+      });
+
+      drawCompareSpeedChart(runs);
+      renderCompareSummaryTable(runs);
+      renderCompareSplitTable(runs);
+    }
+
+    function validateImportedRun(item) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+      if (typeof item.id !== "string" || !item.id.trim()) return false;
+      if (typeof item.saved_at !== "string" || !item.saved_at.trim()) return false;
+      if (!item.kpi || typeof item.kpi !== "object") return false;
+      if (!item.params || typeof item.params !== "object") return false;
+      if (!Array.isArray(item.splits)) return false;
+      if (!item.series_lite || typeof item.series_lite !== "object") return false;
+      if (!Array.isArray(item.series_lite.t_s) || !Array.isArray(item.series_lite.gnss_speed_mps)) return false;
+      if (item.series_lite.t_s.length !== item.series_lite.gnss_speed_mps.length) return false;
+      return true;
+    }
+
+    function sanitizeImportedRun(item) {
+      // Allowlist copy to guarantee no unexpected metadata persists
+      const sl = item.series_lite;
+      return sanitizeForJson({
+        id: String(item.id).trim(),
+        fingerprint: typeof item.fingerprint === "string" ? item.fingerprint : "",
+        saved_at: String(item.saved_at),
+        source_name: typeof item.source_name === "string" ? item.source_name : "",
+        title: typeof item.title === "string" && item.title.trim() ? item.title.trim().slice(0, 80) : "(無題)",
+        tag: HISTORY_TAGS.includes(item.tag) ? item.tag : "その他",
+        memo: typeof item.memo === "string" ? item.memo.trim().slice(0, 500) : "",
+        params: {
+          split_m: Number(item.params.split_m) || DEFAULT_PARAMS.split_m,
+          hacc_thresh: Number(item.params.hacc_thresh) || DEFAULT_PARAMS.hacc_thresh,
+          start_speed: Number.isFinite(Number(item.params.start_speed)) ? Number(item.params.start_speed) : DEFAULT_PARAMS.start_speed,
+          start_mode: item.params.start_mode === "csv" ? "csv" : "speed",
+          comp_alpha: Number(item.params.comp_alpha) || DEFAULT_PARAMS.comp_alpha
+        },
+        kpi: { ...item.kpi },
+        splits: item.splits.map((sp) => ({
+          start_m: Number(sp.start_m),
+          end_m: Number(sp.end_m),
+          elapsed_from_start_s: Number(sp.elapsed_from_start_s),
+          abs_time_s: Number(sp.abs_time_s),
+          segment_time_s: Number(sp.segment_time_s),
+          avg_speed_mps: Number(sp.avg_speed_mps),
+          max_gnss_speed_mps: Number(sp.max_gnss_speed_mps),
+          mean_hacc_m: sp.mean_hacc_m === null || sp.mean_hacc_m === undefined ? null : Number(sp.mean_hacc_m),
+          is_partial: Boolean(sp.is_partial)
+        })),
+        series_lite: {
+          t_s: sl.t_s.map(Number),
+          t_start_s: Array.isArray(sl.t_start_s) ? sl.t_start_s.map((v) => (v === null ? null : Number(v))) : [],
+          dist_start_m: Array.isArray(sl.dist_start_m) ? sl.dist_start_m.map((v) => (v === null ? null : Number(v))) : [],
+          dist_t0_m: Array.isArray(sl.dist_t0_m) ? sl.dist_t0_m.map(Number) : [],
+          gnss_speed_mps: sl.gnss_speed_mps.map(Number),
+          speed_ma_mps: Array.isArray(sl.speed_ma_mps) ? sl.speed_ma_mps.map(Number) : [],
+          hacc_m: Array.isArray(sl.hacc_m) ? sl.hacc_m.map(Number) : [],
+          siv: Array.isArray(sl.siv) ? sl.siv.map(Number) : [],
+          fix_type: Array.isArray(sl.fix_type) ? sl.fix_type.map(Number) : []
+        }
+      });
+    }
+
+    async function handleSaveCurrentRun() {
+      if (!currentResult || viewingHistoryRun) {
+        showBannerMsg("saveRunMsg", "先に BLE 回収または CSV 読込で解析を完了してください。", "warn");
+        return;
+      }
+      const btn = el("saveRunBtn");
+      btn.disabled = true;
+      try {
+        await ensureStoragePersistRequested();
+        const fp = computeRunFingerprint(currentResult.summary);
+        const dupCount = historyRuns.filter((r) => r.fingerprint === fp).length;
+        if (dupCount > 0) {
+          const ok = window.confirm(`同じデータと推定される記録がすでに ${dupCount} 件履歴にあります。別の記録として追加保存しますか？`);
+          if (!ok) {
+            showBannerMsg("saveRunMsg", "二重保存をキャンセルしました。", "warn");
+            return;
+          }
+        }
+        const rawFix = currentParsed && currentParsed.data ? currentParsed.data.fix_type : null;
+        const record = buildHistoryRecord(currentResult, rawFix, {
+          title: el("saveRunTitle").value,
+          tag: el("saveRunTag").value,
+          memo: el("saveRunMemo").value
+        });
+        await dbPutRun(record);
+        historyRuns.unshift(record);
+        updateHistoryTabCount();
+        showBannerMsg("saveRunMsg", `「${record.title}」を端末内（IndexedDB）に保存しました（生座標・PIN なし）。`, "ok");
+      } catch (err) {
+        showBannerMsg("saveRunMsg", `保存エラー: ${err.message || err}`, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function exportAllHistoryJson() {
+      try {
+        const payload = sanitizeForJson({
+          backup_version: HISTORY_BACKUP_VERSION,
+          schema_version: SCHEMA_VERSION,
+          exported_at: new Date().toISOString(),
+          run_count: historyRuns.length,
+          runs: historyRuns
+        });
+        assertNoForbiddenKeys(payload);
+        assertNoActivePinInValue(payload);
+        const filename = `sprint_history_${formatLocalDateYmd()}.json`;
+        downloadTextFile(filename, JSON.stringify(payload, null, 2) + "\n", "application/json;charset=utf-8");
+        showBannerMsg("backupMsg", `${filename} を書き出しました（${historyRuns.length} 件 / 生座標・PIN なし確認済）。`, "ok");
+      } catch (err) {
+        showBannerMsg("backupMsg", `書き出しエラー: ${err.message || err}`, "err");
+      }
+    }
+
+    async function importAllHistoryJson(file) {
+      try {
+        const text = await file.text();
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (_) {
+          throw new Error("JSON 形式が不正です。");
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("バックアップファイルのルート形式が不正です。");
+        }
+        if (!parsed.backup_version || !Array.isArray(parsed.runs)) {
+          throw new Error("backup_version または runs 配列が見つかりません。");
+        }
+        // Reject entire file if any forbidden key (lat/lon/origin/pin) exists anywhere
+        assertNoForbiddenKeys(parsed);
+        assertNoActivePinInValue(parsed);
+
+        const existingIds = new Set(historyRuns.map((r) => r.id));
+        const toAdd = [];
+        let dupSkipped = 0;
+        let badSkipped = 0;
+        for (const item of parsed.runs) {
+          if (!validateImportedRun(item)) {
+            badSkipped++;
+            continue;
+          }
+          if (existingIds.has(item.id)) {
+            dupSkipped++;
+            continue;
+          }
+          existingIds.add(item.id);
+          toAdd.push(sanitizeImportedRun(item));
+        }
+
+        if (dupSkipped > 0 && toAdd.length > 0) {
+          const ok = window.confirm(`重複 ID が ${dupSkipped} 件あります。重複をスキップして新規 ${toAdd.length} 件を追加マージしますか？`);
+          if (!ok) {
+            showBannerMsg("backupMsg", "読み込みをキャンセルしました。", "warn");
+            return;
+          }
+        }
+
+        if (toAdd.length > 0) {
+          await dbPutRunsBatch(toAdd);
+          historyRuns = [...toAdd, ...historyRuns];
+          renderHistoryList();
+          renderComparePanel();
+        }
+        showBannerMsg(
+          "backupMsg",
+          `読み込み完了: 追加 ${toAdd.length} 件 / 重複スキップ ${dupSkipped} 件 / 不正スキップ ${badSkipped} 件`,
+          toAdd.length > 0 ? "ok" : "warn"
+        );
+      } catch (err) {
+        showBannerMsg("backupMsg", `読み込み拒否/エラー: ${err.message || err}`, "err");
+      }
+    }
+
+    async function initHistoryFeature() {
+      el("tabMeasureBtn").addEventListener("click", () => switchTab("measure"));
+      el("tabHistoryBtn").addEventListener("click", () => switchTab("history"));
+      el("backToHistoryBtn").addEventListener("click", () => switchTab("history"));
+      el("restoreLiveBtn").addEventListener("click", restoreLiveAnalysisView);
+      el("saveRunBtn").addEventListener("click", handleSaveCurrentRun);
+
+      el("historySortSelect").addEventListener("change", renderHistoryList);
+      el("historyTagFilter").addEventListener("change", renderHistoryList);
+      el("clearCompareSelBtn").addEventListener("click", () => {
+        selectedCompareIds = [];
+        renderHistoryList();
+        renderComparePanel();
+      });
+      el("deleteAllRunsBtn").addEventListener("click", async () => {
+        if (historyRuns.length === 0) return;
+        if (!window.confirm(`保存済みの履歴 ${historyRuns.length} 件をすべて削除しますか？（1/2 回目の確認）`)) return;
+        if (!window.confirm("元に戻せません。バックアップは取りましたか？本当に全削除しますか？（2/2 回目の確認）")) return;
+        try {
+          await dbClearAllRuns();
+          historyRuns = [];
+          selectedCompareIds = [];
+          editingRunId = null;
+          if (viewingHistoryRun) restoreLiveAnalysisView();
+          renderHistoryList();
+          renderComparePanel();
+          showBannerMsg("historyListMsg", "すべての履歴を削除しました。", "ok");
+        } catch (err) {
+          showBannerMsg("historyListMsg", `全削除エラー: ${err.message || err}`, "err");
+        }
+      });
+
+      el("cmpAxisTimeBtn").addEventListener("click", () => {
+        compareXAxisMode = "time";
+        el("cmpAxisTimeBtn").classList.add("active");
+        el("cmpAxisDistBtn").classList.remove("active");
+        renderComparePanel();
+      });
+      el("cmpAxisDistBtn").addEventListener("click", () => {
+        compareXAxisMode = "dist";
+        el("cmpAxisDistBtn").classList.add("active");
+        el("cmpAxisTimeBtn").classList.remove("active");
+        renderComparePanel();
+      });
+      el("cmpShowRawChk").addEventListener("change", renderComparePanel);
+      el("cmpRotateBaseBtn").addEventListener("click", () => {
+        if (selectedCompareIds.length < 2) return;
+        const first = selectedCompareIds.shift();
+        selectedCompareIds.push(first);
+        renderHistoryList();
+        renderComparePanel();
+      });
+
+      el("exportHistoryBtn").addEventListener("click", exportAllHistoryJson);
+      el("importHistoryInput").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          await importAllHistoryJson(file);
+        } finally {
+          e.target.value = "";
+        }
+      });
+
+      await checkStoragePersisted();
+      try {
+        historyRuns = await dbGetAllRuns();
+        updateHistoryTabCount();
+      } catch (err) {
+        el("historyPersistSummary").textContent = "IndexedDB 利用不可";
+        showBannerMsg("historyListMsg", `履歴 DB 初期化エラー: ${err.message || err}`, "err");
+      }
+    }
+
+    initHistoryFeature();
+
     let resizeTimer = null;
     window.addEventListener("resize", () => {
-      if (!currentResult) return;
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => renderCharts(currentResult), 120);
+      resizeTimer = setTimeout(() => {
+        if (!el("historyView").classList.contains("hidden")) {
+          if (selectedCompareIds.length >= 2) renderComparePanel();
+        } else if (viewingHistoryRun) {
+          renderHistoryDetailCharts(viewingHistoryRun);
+        } else if (currentResult) {
+          renderCharts(currentResult);
+        }
+      }, 120);
     });
   </script>
 </body>
