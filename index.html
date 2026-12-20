@@ -2089,13 +2089,61 @@
     }
 
     // =========================================================================
-    // Web Bluetooth (single session STATUS -> STATUS_PREV -> GET; isolated REC)
+    // Web Bluetooth (single session AUTH -> STATUS -> STATUS_PREV -> GET; isolated REC)
     // =========================================================================
+
+    const BLE_CONNECT_MAX_ATTEMPTS = 3;
+    const BLE_RETRY_DELAYS_MS = [500, 900];
+    const BLE_STABILIZE_CONNECT_MS = 200;
+    const BLE_STABILIZE_NOTIFY_MS = 150;
+    const BLE_CMD_GAP_MS = 100;
+
+    function sleepMs(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
 
     function ensureWebBluetooth() {
       if (!navigator.bluetooth) {
-        throw new Error("このブラウザは Web Bluetooth API に非対応です。Android Chrome（HTTPS または localhost）で開いてください。");
+        const err = new Error("このブラウザは Web Bluetooth API に非対応です。Android Chrome（HTTPS または localhost）で開いてください。");
+        err.name = "NotSupportedError";
+        throw err;
       }
+    }
+
+    function redactActivePinText(text) {
+      let out = String(text || "");
+      const pinEl = el("blePinInput");
+      const activePin = pinEl ? String(pinEl.value || "").trim() : "";
+      if (activePin.length >= 4 && out.includes(activePin)) {
+        out = out.split(activePin).join("<REDACTED>");
+      }
+      return out;
+    }
+
+    function formatBleError(stage, err, attemptNum = 0, maxAttempts = BLE_CONNECT_MAX_ATTEMPTS) {
+      const errName = (err && err.name) ? String(err.name) : "Error";
+      const rawMsg = (err && err.message) ? String(err.message) : String(err || "");
+      const safeMsg = redactActivePinText(rawMsg);
+      const lower = rawMsg.toLowerCase();
+
+      let hint = "";
+      if (lower.includes("already in progress")) {
+        hint = "直前の GATT 操作が残っている可能性があります。数秒待って再試行してください。";
+      } else if (lower.includes("timeout") || lower.includes("timed out")) {
+        hint = "接続または応答がタイムアウトしました。Bluetooth をオフ→オンするか XIAO を近づけて再試行してください。";
+      } else if (errName === "NetworkError") {
+        hint = "Bluetooth を再接続するか、少し待って再試行してください。";
+      } else if (errName === "SecurityError") {
+        hint = "ブラウザの Bluetooth 権限および HTTPS 環境を確認してください。";
+      } else if (errName === "NotSupportedError") {
+        hint = "この端末・ブラウザまたは対象サービスが操作に非対応です。";
+      } else if (errName === "InvalidStateError") {
+        hint = "GATT 接続状態が無効です。少し待ってから再接続してください。";
+      }
+
+      const attemptText = attemptNum > 0 ? `（接続試行 ${attemptNum}/${maxAttempts}）` : "";
+      const base = `BLE エラー [${stage}] ${errName}: ${safeMsg}${attemptText}`;
+      return hint ? `${base} / 対処: ${hint}` : base;
     }
 
     async function writeCommand(writeChr, cmd) {
@@ -2107,84 +2155,189 @@
       }
     }
 
-    async function sendAndCollectBle(notifyChr, writeChr, cmd, timeoutMs, onProgress = null) {
-      const decoder = new TextDecoder("utf-8", { fatal: false });
-      const lines = [];
-      let buffer = "";
-      let totalBytes = 0;
-      let chunks = 0;
-      let badUtf8 = 0;
-      let finished = false;
-      const t0 = performance.now();
+    function createBleSession(notifyChr, writeChr, onStage = null) {
+      let listenerAdded = false;
+      let notificationsStarted = false;
+      let closed = false;
+      let activeTask = null;
+      let activeTimer = null;
+      let pendingWritePromise = Promise.resolve();
 
-      return await new Promise(async (resolve, reject) => {
-        let timer = null;
-        const cleanup = async () => {
-          if (timer !== null) { clearTimeout(timer); timer = null; }
-          notifyChr.removeEventListener("characteristicvaluechanged", onNotify);
-          try { await notifyChr.stopNotifications(); } catch (_) {}
-        };
-        const finishOk = async () => {
-          if (finished) return;
-          finished = true;
-          await cleanup();
-          const elapsedS = (performance.now() - t0) / 1000;
-          resolve({ cmd, ok: true, lines, totalBytes, chunks, badUtf8, elapsedS });
-        };
-
-        const onNotify = (event) => {
-          if (finished) return;
-          const dv = event.target.value;
-          const u8 = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
-          totalBytes += u8.byteLength;
-          chunks++;
-          const text = decoder.decode(u8, { stream: true });
-          for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 0xfffd) badUtf8++;
-          buffer += text;
-
-          while (buffer.includes("\n")) {
-            const nl = buffer.indexOf("\n");
-            const line = buffer.slice(0, nl).replace(/\r/g, "").trim();
-            buffer = buffer.slice(nl + 1);
-            if (!line) continue;
-            if (cmd === "REC") {
-              if (onProgress) onProgress(line);
-              lines.push(line);
-              if (line === "ACK:REC_DONE") { finishOk(); return; }
-            } else {
-              if (line === "EOF") { finishOk(); return; }
-              lines.push(line);
-            }
-          }
-          if (cmd !== "REC" && buffer.trim() === "EOF") {
-            buffer = "";
-            finishOk();
-          } else if (onProgress && chunks % 25 === 0) {
-            onProgress(`${(totalBytes / 1024).toFixed(1)} KB 受信中...`);
-          }
-        };
-
-        try {
-          await notifyChr.startNotifications();
-          notifyChr.addEventListener("characteristicvaluechanged", onNotify);
-          timer = setTimeout(async () => {
-            if (finished) return;
-            finished = true;
-            await cleanup();
-            const elapsedS = (performance.now() - t0) / 1000;
-            resolve({ cmd, ok: false, timedOut: true, lines, totalBytes, chunks, badUtf8, elapsedS });
-          }, timeoutMs);
-          await writeCommand(writeChr, cmd);
-        } catch (err) {
-          finished = true;
-          await cleanup();
-          reject(err);
+      const clearActiveTimer = () => {
+        if (activeTimer !== null) {
+          clearTimeout(activeTimer);
+          activeTimer = null;
         }
-      });
+      };
+
+      const onNotify = (event) => {
+        const task = activeTask;
+        if (!task || task.finished || closed) return;
+        const dv = event.target.value;
+        const u8 = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+        task.totalBytes += u8.byteLength;
+        task.chunks++;
+        const text = task.decoder.decode(u8, { stream: true });
+        for (let i = 0; i < text.length; i++) {
+          if (text.charCodeAt(i) === 0xfffd) task.badUtf8++;
+        }
+        task.buffer += text;
+
+        while (task.buffer.includes("\n")) {
+          const nl = task.buffer.indexOf("\n");
+          const line = task.buffer.slice(0, nl).replace(/\r/g, "").trim();
+          task.buffer = task.buffer.slice(nl + 1);
+          if (!line) continue;
+          if (task.cmd === "REC") {
+            if (task.onProgress) task.onProgress(line);
+            task.lines.push(line);
+            if (line === "ACK:REC_DONE") {
+              task.finishOk();
+              return;
+            }
+          } else {
+            if (line === "EOF") {
+              task.finishOk();
+              return;
+            }
+            task.lines.push(line);
+          }
+        }
+        if (task.cmd !== "REC" && task.buffer.trim() === "EOF") {
+          task.buffer = "";
+          task.finishOk();
+        } else if (task.onProgress && task.chunks % 25 === 0) {
+          task.onProgress(`${(task.totalBytes / 1024).toFixed(1)} KB 受信中...`);
+        }
+      };
+
+      async function start() {
+        if (onStage) onStage("startNotifications");
+        // Register listener BEFORE startNotifications() so early notifications are not missed
+        notifyChr.addEventListener("characteristicvaluechanged", onNotify);
+        listenerAdded = true;
+        await notifyChr.startNotifications();
+        notificationsStarted = true;
+        await sleepMs(BLE_STABILIZE_NOTIFY_MS);
+      }
+
+      async function sendCommand(cmd, stageLabel, timeoutMs, onProgress = null) {
+        if (closed) {
+          throw new Error("BLE セッションは既に終了しています。");
+        }
+        if (activeTask) {
+          throw new Error("GATT operation already in progress");
+        }
+        if (onStage) onStage(stageLabel);
+
+        return await new Promise((resolve, reject) => {
+          let resolveWriteDone = () => {};
+          const writeDonePromise = new Promise((r) => { resolveWriteDone = r; });
+
+          const task = {
+            cmd,
+            decoder: new TextDecoder("utf-8", { fatal: false }),
+            lines: [],
+            buffer: "",
+            totalBytes: 0,
+            chunks: 0,
+            badUtf8: 0,
+            finished: false,
+            onProgress,
+            t0: performance.now(),
+            finishOk() {
+              if (task.finished) return;
+              task.finished = true;
+              clearActiveTimer();
+              if (activeTask === task) activeTask = null;
+              const elapsedS = (performance.now() - task.t0) / 1000;
+              // Wait until writeValueWithResponse() settles before allowing next GATT op
+              writeDonePromise.then(() => {
+                resolve({
+                  cmd: task.cmd,
+                  ok: true,
+                  lines: task.lines,
+                  totalBytes: task.totalBytes,
+                  chunks: task.chunks,
+                  badUtf8: task.badUtf8,
+                  elapsedS
+                });
+              });
+            }
+          };
+
+          activeTask = task;
+          pendingWritePromise = writeDonePromise;
+
+          activeTimer = setTimeout(() => {
+            if (task.finished) return;
+            task.finished = true;
+            clearActiveTimer();
+            if (activeTask === task) activeTask = null;
+            const elapsedS = (performance.now() - task.t0) / 1000;
+            Promise.race([writeDonePromise, sleepMs(500)]).then(() => {
+              resolve({
+                cmd: task.cmd,
+                ok: false,
+                timedOut: true,
+                lines: task.lines,
+                totalBytes: task.totalBytes,
+                chunks: task.chunks,
+                badUtf8: task.badUtf8,
+                elapsedS
+              });
+            });
+          }, timeoutMs);
+
+          writeCommand(writeChr, cmd).then(
+            () => {
+              resolveWriteDone();
+            },
+            (err) => {
+              resolveWriteDone();
+              if (task.finished) return;
+              task.finished = true;
+              clearActiveTimer();
+              if (activeTask === task) activeTask = null;
+              reject(err);
+            }
+          );
+        });
+      }
+
+      async function close(device) {
+        if (closed) return;
+        closed = true;
+        clearActiveTimer();
+        activeTask = null;
+        // Wait for any in-flight write to settle before stopping notifications
+        try {
+          await Promise.race([pendingWritePromise, sleepMs(800)]);
+        } catch (_) {}
+        if (notificationsStarted) {
+          try {
+            if (!device || !device.gatt || device.gatt.connected) {
+              await notifyChr.stopNotifications();
+            }
+          } catch (_) {}
+          notificationsStarted = false;
+        }
+        if (listenerAdded) {
+          try {
+            notifyChr.removeEventListener("characteristicvaluechanged", onNotify);
+          } catch (_) {}
+          listenerAdded = false;
+        }
+      }
+
+      return { start, sendCommand, close };
     }
 
-    async function connectBleAndGetChars() {
+    async function connectBleAndGetChars(options = {}) {
+      const { onStage = null, onAttempt = null, onStatus = null } = options;
       ensureWebBluetooth();
+
+      if (onStage) onStage("requestDevice");
       const device = await navigator.bluetooth.requestDevice({
         filters: [
           { name: BLE_CONFIG.DEVICE_NAME },
@@ -2192,11 +2345,45 @@
         ],
         optionalServices: [BLE_CONFIG.SVC_UUID]
       });
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(BLE_CONFIG.SVC_UUID);
-      const notifyChr = await service.getCharacteristic(BLE_CONFIG.NOTIFY_CHR_UUID);
-      const writeChr = await service.getCharacteristic(BLE_CONFIG.WRITE_CHR_UUID);
-      return { device, server, notifyChr, writeChr };
+
+      const maxAttempts = BLE_CONNECT_MAX_ATTEMPTS;
+      let lastErr = null;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (onAttempt) onAttempt(attempt, maxAttempts);
+        if (attempt > 1) {
+          const delayMs = BLE_RETRY_DELAYS_MS[attempt - 2] || 900;
+          if (onStatus) onStatus(`再接続試行中 (${attempt}/${maxAttempts})...`);
+          await sleepMs(delayMs);
+        }
+        try {
+          if (onStage) onStage("connect");
+          const server = await device.gatt.connect();
+          await sleepMs(BLE_STABILIZE_CONNECT_MS);
+
+          if (onStage) onStage("getService");
+          const service = await server.getPrimaryService(BLE_CONFIG.SVC_UUID);
+
+          if (onStage) onStage("getCharacteristic");
+          const notifyChr = await service.getCharacteristic(BLE_CONFIG.NOTIFY_CHR_UUID);
+          const writeChr = await service.getCharacteristic(BLE_CONFIG.WRITE_CHR_UUID);
+
+          return { device, server, notifyChr, writeChr, attempts: attempt, maxAttempts };
+        } catch (err) {
+          lastErr = err;
+          try {
+            if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
+          } catch (_) {}
+          const nonRetryable = Boolean(err && (
+            err.name === "NotFoundError" ||
+            err.name === "SecurityError" ||
+            err.name === "NotSupportedError"
+          ));
+          if (nonRetryable || attempt >= maxAttempts) {
+            throw err;
+          }
+        }
+      }
+      throw lastErr || new Error("BLE 接続に失敗しました。");
     }
 
     function describeAuthError(lines, timedOut) {
@@ -2207,8 +2394,8 @@
       return "BLE PIN 認証に失敗しました。";
     }
 
-    async function authenticateBleSession(notifyChr, writeChr, pin) {
-      const authRes = await sendAndCollectBle(notifyChr, writeChr, `AUTH:${pin}`, BLE_CONFIG.AUTH_TIMEOUT_MS);
+    async function authenticateBleSession(session, pin) {
+      const authRes = await session.sendCommand(`AUTH:${pin}`, "AUTH", BLE_CONFIG.AUTH_TIMEOUT_MS);
       if (authRes.ok && authRes.lines.includes("ACK:AUTH_OK")) {
         return { ok: true, msg: "" };
       }
@@ -2227,32 +2414,50 @@
       bleSessionBusy = true;
       el("bleFetchBtn").disabled = true;
       let device = null;
+      let session = null;
+      let currentStage = "requestDevice";
+      let attemptNum = 0;
+      let maxAttempts = BLE_CONNECT_MAX_ATTEMPTS;
+
       try {
         setBadge("接続中...", "busy");
         setMsg("BLE デバイスを選択してください...");
-        const conn = await connectBleAndGetChars();
+        const conn = await connectBleAndGetChars({
+          onStage: (s) => { currentStage = s; },
+          onAttempt: (a, m) => { attemptNum = a; maxAttempts = m; },
+          onStatus: (msg) => setMsg(msg)
+        });
         device = conn.device;
-        const { notifyChr, writeChr } = conn;
+        attemptNum = conn.attempts;
+        maxAttempts = conn.maxAttempts;
+
+        session = createBleSession(conn.notifyChr, conn.writeChr, (s) => { currentStage = s; });
+        setMsg("通知（Notify）を開始中...");
+        await session.start();
 
         // 0. Session AUTH
         setMsg("BLE PIN 認証中...");
-        const authCheck = await authenticateBleSession(notifyChr, writeChr, pin);
+        const authCheck = await authenticateBleSession(session, pin);
         if (!authCheck.ok) {
           setBadge("認証失敗", "err");
           setMsg(authCheck.msg, "err");
+          el("transferStatsNote").textContent = `[AUTH] ${authCheck.msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
           return;
         }
 
-        const statsParts = ["AUTH:OK"];
+        const statsParts = [`CONN:${attemptNum}/${maxAttempts}`, "AUTH:OK"];
         const warnings = [];
 
         // 1. STATUS
+        await sleepMs(BLE_CMD_GAP_MS);
         setMsg("STATUS（最新診断）を取得中...");
-        const stRes = await sendAndCollectBle(notifyChr, writeChr, "STATUS", BLE_CONFIG.STATUS_TIMEOUT_MS);
+        const stRes = await session.sendCommand("STATUS", "STATUS", BLE_CONFIG.STATUS_TIMEOUT_MS);
         const stAuthErr = stRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
         if (stAuthErr) {
+          const msg = describeAuthError([stAuthErr], false);
           setBadge("認証エラー", "err");
-          setMsg(describeAuthError([stAuthErr], false), "err");
+          setMsg(msg, "err");
+          el("transferStatsNote").textContent = `[STATUS] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
           return;
         }
         el("statusLogPre").textContent = stRes.lines.length > 0 ? redactStatusText(stRes.lines.join("\n")) : "(空応答)";
@@ -2260,12 +2465,15 @@
         if (!stRes.ok) warnings.push("STATUS がタイムアウト");
 
         // 2. STATUS_PREV (warning only on missing/error, never abort GET)
+        await sleepMs(BLE_CMD_GAP_MS);
         setMsg("STATUS_PREV（1 世代前診断）を取得中...");
-        const pvRes = await sendAndCollectBle(notifyChr, writeChr, "STATUS_PREV", BLE_CONFIG.STATUS_TIMEOUT_MS);
+        const pvRes = await session.sendCommand("STATUS_PREV", "STATUS_PREV", BLE_CONFIG.STATUS_TIMEOUT_MS);
         const pvAuthErr = pvRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
         if (pvAuthErr) {
+          const msg = describeAuthError([pvAuthErr], false);
           setBadge("認証エラー", "err");
-          setMsg(describeAuthError([pvAuthErr], false), "err");
+          setMsg(msg, "err");
+          el("transferStatsNote").textContent = `[STATUS_PREV] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
           return;
         }
         const pvErr = pvRes.lines.find((l) => l.startsWith("ERR:"));
@@ -2281,15 +2489,18 @@
         statsParts.push(`PREV:${pvErr || (pvRes.ok ? "OK" : "TO")}(${pvRes.totalBytes}B,bad=${pvRes.badUtf8})`);
 
         // 3. GET (/sprint_log.csv)
+        await sleepMs(BLE_CMD_GAP_MS);
         setMsg("GET（/sprint_log.csv）を受信中...");
-        const getRes = await sendAndCollectBle(
-          notifyChr, writeChr, "GET", BLE_CONFIG.GET_TIMEOUT_MS,
+        const getRes = await session.sendCommand(
+          "GET", "GET", BLE_CONFIG.GET_TIMEOUT_MS,
           (info) => setMsg(`GET 受信中: ${info}`)
         );
         const getAuthErr = getRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
         if (getAuthErr) {
+          const msg = describeAuthError([getAuthErr], false);
           setBadge("認証エラー", "err");
-          setMsg(describeAuthError([getAuthErr], false), "err");
+          setMsg(msg, "err");
+          el("transferStatsNote").textContent = `[GET] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
           return;
         }
         const csvErr = getRes.lines.find((l) => l.startsWith("ERR:"));
@@ -2312,15 +2523,27 @@
             setMsg(`回収完了（注意: ${[...warnings, !getRes.ok ? "GET EOF未到達" : "", getRes.badUtf8 > 0 ? `bad_utf8=${getRes.badUtf8}` : ""].filter(Boolean).join(", ")}）`, "warn");
           } else {
             setBadge("回収完了", "ok");
-            setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s)`, "ok");
+            setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s / 試行 ${attemptNum}/${maxAttempts})`, "ok");
           }
         }
       } catch (err) {
-        const isCancel = err && err.name === "NotFoundError";
-        setBadge(isCancel ? "キャンセル" : "エラー", isCancel ? "" : "err");
-        setMsg(isCancel ? "BLE デバイス選択がキャンセルされました。" : `BLE エラー: ${err.message || err}`, isCancel ? "" : "err");
+        const isCancel = currentStage === "requestDevice" && err && err.name === "NotFoundError";
+        if (isCancel) {
+          setBadge("キャンセル", "");
+          setMsg("BLE デバイス選択がキャンセルされました。");
+        } else {
+          const detail = formatBleError(currentStage, err, attemptNum, maxAttempts);
+          setBadge("エラー", "err");
+          setMsg(detail, "err");
+          el("transferStatsNote").textContent = detail;
+        }
       } finally {
-        try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (_) {}
+        if (session) {
+          try { await session.close(device); } catch (_) {}
+        }
+        try {
+          if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
+        } catch (_) {}
         bleSessionBusy = false;
         el("bleFetchBtn").disabled = false;
       }
@@ -2347,42 +2570,78 @@
       el("recBtn").disabled = true;
       el("bleFetchBtn").disabled = true;
       let device = null;
+      let session = null;
+      let currentStage = "requestDevice";
+      let attemptNum = 0;
+      let maxAttempts = BLE_CONNECT_MAX_ATTEMPTS;
+
       try {
-        setBadge("認証中...", "busy");
-        const conn = await connectBleAndGetChars();
+        setBadge("接続中...", "busy");
+        const conn = await connectBleAndGetChars({
+          onStage: (s) => { currentStage = s; },
+          onAttempt: (a, m) => { attemptNum = a; maxAttempts = m; },
+          onStatus: (msg) => { recMsg.textContent = msg; }
+        });
         device = conn.device;
-        const authCheck = await authenticateBleSession(conn.notifyChr, conn.writeChr, pin);
+        attemptNum = conn.attempts;
+        maxAttempts = conn.maxAttempts;
+
+        session = createBleSession(conn.notifyChr, conn.writeChr, (s) => { currentStage = s; });
+        recMsg.textContent = "通知（Notify）を開始中...";
+        await session.start();
+
+        setBadge("認証中...", "busy");
+        const authCheck = await authenticateBleSession(session, pin);
         if (!authCheck.ok) {
           setBadge("認証失敗", "err");
           recMsg.className = "msg err";
           recMsg.textContent = authCheck.msg;
+          el("transferStatsNote").textContent = `[AUTH] ${authCheck.msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
           return;
         }
+
+        await sleepMs(BLE_CMD_GAP_MS);
         setBadge("REC 中...", "busy");
-        const res = await sendAndCollectBle(
-          conn.notifyChr, conn.writeChr, "REC", BLE_CONFIG.REC_TIMEOUT_MS,
+        const res = await session.sendCommand(
+          "REC", "REC", BLE_CONFIG.REC_TIMEOUT_MS,
           (line) => { recMsg.textContent = `実機応答: ${line}`; }
         );
         const recAuthErr = res.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
         if (recAuthErr) {
+          const msg = describeAuthError([recAuthErr], false);
           setBadge("認証エラー", "err");
           recMsg.className = "msg err";
-          recMsg.textContent = describeAuthError([recAuthErr], false);
+          recMsg.textContent = msg;
+          el("transferStatsNote").textContent = `[REC] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
         } else if (res.ok) {
           setBadge("REC 完了", "ok");
           recMsg.className = "msg ok";
-          recMsg.textContent = `手動記録完了（${res.lines.join(" → ")} / ${res.elapsedS.toFixed(1)}s）。回収はリセット後の「BLE 接続・一括回収」を推奨します。`;
+          recMsg.textContent = `手動記録完了（${res.lines.join(" → ")} / ${res.elapsedS.toFixed(1)}s / 試行 ${attemptNum}/${maxAttempts}）。回収はリセット後の「BLE 接続・一括回収」を推奨します。`;
         } else {
           setBadge("REC 注意", "warn");
           recMsg.className = "msg warn";
-          recMsg.textContent = "ACK:REC_DONE をタイムアウト内に受信できませんでした。";
+          recMsg.textContent = `ACK:REC_DONE をタイムアウト内に受信できませんでした（接続試行 ${attemptNum}/${maxAttempts}）。`;
         }
       } catch (err) {
-        setBadge("エラー", "err");
-        recMsg.className = "msg err";
-        recMsg.textContent = `REC エラー: ${err.message || err}`;
+        const isCancel = currentStage === "requestDevice" && err && err.name === "NotFoundError";
+        if (isCancel) {
+          setBadge("キャンセル", "");
+          recMsg.className = "msg";
+          recMsg.textContent = "BLE デバイス選択がキャンセルされました。";
+        } else {
+          const detail = formatBleError(currentStage, err, attemptNum, maxAttempts);
+          setBadge("エラー", "err");
+          recMsg.className = "msg err";
+          recMsg.textContent = detail;
+          el("transferStatsNote").textContent = detail;
+        }
       } finally {
-        try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (_) {}
+        if (session) {
+          try { await session.close(device); } catch (_) {}
+        }
+        try {
+          if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
+        } catch (_) {}
         el("recConfirmChk").checked = false;
         bleSessionBusy = false;
         el("bleFetchBtn").disabled = false;
