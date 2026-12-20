@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="data:," />
+  <title>SprintTracker BLE — 回収・オフライン解析</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: max(28px, env(safe-area-inset-bottom));
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      padding: max(14px, env(safe-area-inset-top)) 14px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+    }
+
+    .header-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 700; }
+    .brand p { margin: 1px 0 0; font-size: 0.72rem; color: #94a3b8; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+    .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+    .badge.busy { background: rgba(37, 99, 235, 0.35); color: #bfdbfe; }
+    .badge.busy::before { background: #60a5fa; animation: pulse 1s infinite; }
+    .badge.ok { background: rgba(5, 150, 105, 0.35); color: #a7f3d0; }
+    .badge.ok::before { background: #34d399; }
+    .badge.warn { background: rgba(217, 119, 6, 0.35); color: #fde68a; }
+    .badge.warn::before { background: #fbbf24; }
+    .badge.err { background: rgba(220, 38, 38, 0.35); color: #fecaca; }
+    .badge.err::before { background: #f87171; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    main { max-width: 760px; margin: 0 auto; padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2 { margin: 0 0 10px; font-size: 0.96rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .btn-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 520px) { .btn-row { grid-template-columns: 1.35fr 1fr; } }
+
+    button, .file-btn {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+
+    .file-btn input[type="file"] { display: none; }
+
+    .msg {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .msg.ok { background: var(--success-bg); border-color: #a7f3d0; color: #065f46; }
+    .msg.warn { background: var(--warn-bg); border-color: #fde68a; color: #92400e; }
+    .msg.err { background: var(--danger-bg); border-color: #fecaca; color: #991b1b; }
+
+    .privacy-note {
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 560px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .kpi .label { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+    .kpi .val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; line-height: 1.15; }
+    .kpi .sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pill {
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.good { background: var(--success-bg); border-color: #a7f3d0; color: #065f46; }
+    .pill.warn { background: var(--warn-bg); border-color: #fde68a; color: #92400e; }
+    .pill.bad { background: var(--danger-bg); border-color: #fecaca; color: #991b1b; }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+    th { background: var(--surface-alt); color: var(--muted); font-weight: 700; position: sticky; top: 0; }
+    tr.partial td { color: var(--muted); font-style: italic; }
+
+    details.card { padding: 0; overflow: hidden; }
+    details.card > summary {
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+    }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card > summary::after { content: "▼"; font-size: 0.72rem; color: var(--muted); transition: transform 0.15s; }
+    details.card[open] > summary::after { transform: rotate(180deg); }
+    .details-body { padding: 0 14px 14px; border-top: 1px solid var(--border); }
+
+    .param-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    @media (min-width: 560px) { .param-grid { grid-template-columns: repeat(3, 1fr); } }
+    .field label { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 8px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .chart-block { margin-top: 10px; }
+    .chart-block:first-child { margin-top: 0; }
+    .chart-title { font-size: 0.82rem; font-weight: 700; margin: 0 0 4px; color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+    .sw.dot { width: 8px; height: 8px; border-radius: 50%; }
+    .sw.box { width: 10px; height: 8px; border-radius: 2px; }
+    canvas { width: 100%; display: block; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+
+    .log-pre {
+      margin: 6px 0 10px;
+      padding: 8px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 220px;
+    }
+
+    .meta-note { font-size: 0.74rem; color: var(--muted); margin: 6px 0 0; }
+
+    .rec-card { border-color: #fecaca; background: #fffdfd; }
+    .rec-check { display: flex; align-items: flex-start; gap: 8px; font-size: 0.82rem; color: #7f1d1d; margin: 8px 0 10px; }
+    .rec-check input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>SprintTracker BLE</h1>
+        <p>オフライン解析 / schema v1.1.0</p>
+      </div>
+      <div id="statusBadge" class="badge">待機中</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 操作エリア -->
+    <section class="card">
+      <div class="field" style="margin-bottom:8px;">
+        <label for="blePinInput">BLE セッション PIN（メモリ上のみ保持・保存されません）</label>
+        <input id="blePinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="6 桁の PIN を入力" maxlength="16" />
+      </div>
+      <div class="btn-row">
+        <button id="bleFetchBtn" class="btn-primary" type="button">BLE 接続・一括回収</button>
+        <label class="file-btn btn-secondary">
+          CSV ファイルを開く
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" />
+        </label>
+      </div>
+      <div id="statusMsg" class="msg">PIN 入力後に「BLE 接続・一括回収」を押すと、1 回の BLE 接続で <code>AUTH → STATUS → STATUS_PREV → GET</code> を直列実行します（<code>REC</code> は送信しません）。CSV 直接読込は PIN 不要です。</div>
+      <div class="privacy-note">解析・描画はすべてブラウザ内メモリで完結します。緯度・経度の生値／平均値／原点座標および BLE PIN は画面・ログ・JSON・グラフ・ブラウザ保存領域に一切出力・保存しません。</div>
+    </section>
+
+    <!-- 2. サマリ KPI -->
+    <section id="kpiSection" class="card hidden">
+      <h2>サマリ KPI <span id="sourceLabel" style="font-size:0.72rem;font-weight:500;color:var(--muted);"></span></h2>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">距離（Start 基準）</div>
+          <div id="kpiDistStart" class="val">-</div>
+          <div id="kpiDistT0" class="sub">t=0: -</div>
+        </div>
+        <div class="kpi">
+          <div class="label">ピーク速度</div>
+          <div id="kpiPeakMps" class="val">-</div>
+          <div id="kpiPeakKmh" class="sub">- km/h</div>
+        </div>
+        <div class="kpi">
+          <div class="label">最小 hAcc</div>
+          <div id="kpiHaccMin" class="val">-</div>
+          <div id="kpiHaccReach" class="sub">到達: -</div>
+        </div>
+        <div class="kpi">
+          <div class="label">計測時間 / 行数</div>
+          <div id="kpiDuration" class="val">-</div>
+          <div id="kpiRows" class="sub">- 行</div>
+        </div>
+      </div>
+      <div id="qualityPills" class="pill-row"></div>
+      <div id="dvdtLine" class="meta-note"></div>
+    </section>
+
+    <!-- 3. スプリット表 -->
+    <section id="splitSection" class="card hidden">
+      <h2>区間スプリット表 <span id="splitMeta" style="font-size:0.72rem;font-weight:500;color:var(--muted);"></span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>区間 (m)</th>
+              <th>Start基準 (s)</th>
+              <th>絶対 (s)</th>
+              <th>区間 (s)</th>
+              <th>平均 (m/s)</th>
+              <th>最大 (m/s)</th>
+              <th>平均 hAcc</th>
+              <th>備考</th>
+            </tr>
+          </thead>
+          <tbody id="splitTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. パラメータ調整 -->
+    <details class="card" id="paramDetails">
+      <summary>パラメータ調整（変更で即再計算）</summary>
+      <div class="details-body">
+        <div class="param-grid">
+          <div class="field">
+            <label for="paramSplitM">split_m (m)</label>
+            <input id="paramSplitM" type="number" step="1" min="1" value="10" />
+          </div>
+          <div class="field">
+            <label for="paramHaccThresh">hacc_thresh (m)</label>
+            <input id="paramHaccThresh" type="number" step="0.5" min="0.5" value="5" />
+          </div>
+          <div class="field">
+            <label for="paramStartSpeed">start_speed (m/s)</label>
+            <input id="paramStartSpeed" type="number" step="0.1" min="0" value="0.3" />
+          </div>
+          <div class="field">
+            <label for="paramStartMode">start_mode</label>
+            <select id="paramStartMode">
+              <option value="speed" selected>speed</option>
+              <option value="csv">csv</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="paramCompAlpha">comp_alpha</label>
+            <input id="paramCompAlpha" type="number" step="0.005" min="0.5" max="0.999" value="0.995" />
+          </div>
+        </div>
+        <div class="meta-note">※ <code>comp_alpha=0.995</code>（100Hz 時定数 ~2.0s）が既定です。<code>0.98</code>（~0.5s）等へ切替可。</div>
+      </div>
+    </details>
+
+    <!-- 5. グラフ -->
+    <section id="chartsSection" class="card hidden">
+      <h2>グラフ解析</h2>
+
+      <div class="chart-block">
+        <div class="chart-title">① 速度（10Hz ステップ + 移動平均 w=31）</div>
+        <div class="legend" id="legendSpeed">
+          <span><i class="sw box" style="background:rgba(217,83,79,0.22)"></i>hAcc &gt; thresh</span>
+          <span><i class="sw" style="background:#7fb3d5"></i>gnss_speed (raw)</span>
+          <span><i class="sw" style="background:#0b3c5d"></i>moving avg</span>
+          <span><i class="sw dot" style="background:#d62728"></i>peak</span>
+        </div>
+        <canvas id="canvasSpeed" height="210"></canvas>
+      </div>
+
+      <div class="chart-block">
+        <div class="chart-title">② 積算距離（t=0 基準 &amp; Start 基準・スプリット）</div>
+        <div class="legend" id="legendDist">
+          <span><i class="sw" style="background:#2ca02c"></i>from t=0</span>
+          <span><i class="sw" style="background:#117864"></i>from Start (dashed)</span>
+          <span><i class="sw" style="background:#ff7f0e"></i>split lines</span>
+        </div>
+        <canvas id="canvasDist" height="200"></canvas>
+      </div>
+
+      <div class="chart-block">
+        <div class="chart-title">③ hAcc &amp; SIV</div>
+        <div class="legend" id="legendHacc">
+          <span><i class="sw" style="background:#d62728"></i>hacc_m</span>
+          <span><i class="sw" style="background:#9467bd"></i>SIV</span>
+        </div>
+        <canvas id="canvasHacc" height="190"></canvas>
+      </div>
+
+      <div class="chart-block">
+        <div class="chart-title">④ 相対軌跡 (east_m, north_m) — 原点 (0,0)・生座標なし</div>
+        <div class="legend">
+          <span><i class="sw dot" style="background:#2ca02c"></i>Start (0,0)</span>
+          <span><i class="sw dot" style="background:#d62728"></i>End</span>
+          <span>色: gnss_speed_mps (低:紫 → 高:黄)</span>
+        </div>
+        <canvas id="canvasTraj" height="280"></canvas>
+      </div>
+    </section>
+
+    <!-- 5b. IMU vs GNSS (折り畳み) -->
+    <details id="imuDetails" class="card hidden">
+      <summary>⑤ IMU vs GNSS 10Hz dv/dt (w=3) &amp; |gyro| / dt（参考試算）</summary>
+      <div class="details-body">
+        <div class="chart-block" style="margin-top:10px;">
+          <div class="chart-title">現行 accel_mps2 vs GNSS 10Hz dv/dt (w=3)</div>
+          <div class="legend">
+            <span><i class="sw" style="background:#60a5fa"></i>accel_mps2</span>
+            <span><i class="sw" style="background:#d62728"></i>GNSS dv/dt (w=3)</span>
+          </div>
+          <canvas id="canvasImu1" height="185"></canvas>
+        </div>
+        <div class="chart-block">
+          <div class="chart-title">重力除去プロトタイプ（参考）vs |GNSS dv/dt|</div>
+          <div class="legend">
+            <span><i class="sw" style="background:#2ca02c"></i>dyn |a|</span>
+            <span><i class="sw" style="background:#ff7f0e"></i>dyn horiz</span>
+            <span><i class="sw" style="background:#d62728"></i>|dv/dt|</span>
+          </div>
+          <canvas id="canvasImu2" height="185"></canvas>
+        </div>
+        <div class="chart-block">
+          <div class="chart-title">|gyro| (dps) &amp; dt スパイク</div>
+          <div class="legend">
+            <span><i class="sw" style="background:#6c3483"></i>|gyro|</span>
+            <span><i class="sw dot" style="background:rgba(120,120,120,0.45)"></i>dt normal</span>
+            <span><i class="sw dot" style="background:#e377c2"></i>dt &gt;= 12ms</span>
+          </div>
+          <canvas id="canvasImu3" height="180"></canvas>
+        </div>
+        <div id="imuSummaryText" class="meta-note"></div>
+      </div>
+    </details>
+
+    <!-- 6. 診断ログ -->
+    <details id="diagDetails" class="card">
+      <summary>診断ログ（STATUS / STATUS_PREV）</summary>
+      <div class="details-body">
+        <div class="chart-title" style="margin-top:10px;">STATUS（最新 /gnss_status.txt）</div>
+        <pre id="statusLogPre" class="log-pre">未取得</pre>
+        <div class="chart-title">STATUS_PREV（1 世代前 /gnss_status_prev.txt）</div>
+        <pre id="statusPrevLogPre" class="log-pre">未取得</pre>
+        <div id="transferStatsNote" class="meta-note"></div>
+      </div>
+    </details>
+
+    <!-- 7. エクスポート -->
+    <section id="exportSection" class="card hidden">
+      <h2>summary.json エクスポート（生座標なし）</h2>
+      <div class="btn-row">
+        <button id="downloadJsonBtn" class="btn-primary" type="button">summary.json を保存</button>
+        <button id="copyJsonBtn" class="btn-secondary" type="button">JSON をコピー</button>
+      </div>
+      <div id="exportMsg" class="meta-note">元 CSV（生座標含む）のダウンロード機能は無効化しています。</div>
+    </section>
+
+    <!-- 8. REC (隔離・2段階確認) -->
+    <section class="card rec-card">
+      <h2>手動記録 REC（誤タップ防止・隔離エリア）</h2>
+      <div class="meta-note">一括回収ボタンからは絶対に送信されません。手動で 15 秒記録を開始し <code>/sprint_log.csv</code> を上書きする場合のみ使用してください。</div>
+      <label class="rec-check">
+        <input id="recConfirmChk" type="checkbox" />
+        <span>現在の実機内 <code>/sprint_log.csv</code> が上書きされることを理解し、手動 15 秒記録（<code>REC</code>）を許可する</span>
+      </label>
+      <button id="recBtn" class="btn-danger" type="button" disabled>手動 REC を実行（15 秒記録）</button>
+      <div id="recMsg" class="msg hidden"></div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // BLE protocol constants (matched to firmware/firmware.ino)
+    // =========================================================================
+    const BLE_CONFIG = {
+      DEVICE_NAME: "SprintTracker_BLE",
+      SVC_UUID: "3f2c3bfe-cdb6-429f-840f-cf00ffdeb26f",
+      NOTIFY_CHR_UUID: "5f19cec6-245e-4a37-8442-6868322de51c",
+      WRITE_CHR_UUID: "afaa0579-142a-409e-a5fb-5c97c5665600",
+      AUTH_TIMEOUT_MS: 10000,
+      STATUS_TIMEOUT_MS: 30000,
+      GET_TIMEOUT_MS: 90000,
+      REC_TIMEOUT_MS: 35000
+    };
+
+    const SCHEMA_VERSION = "1.1.0";
+
+    const DEFAULT_PARAMS = {
+      split_m: 10.0,
+      hacc_thresh: 5.0,
+      start_speed: 0.3,
+      start_mode: "speed",
+      comp_alpha: 0.995,
+      speed_smooth_window: 31,
+      gnss_dvdt_update_window: 3,
+      gnss_dvdt_update_window_alt: 5,
+      imu_corr_smooth_window: 21,
+      static_window_samples: 50,
+      static_gyro_thresh_dps: 5.0,
+      static_accel_std_g: 0.05,
+      g_mps2: 9.80665,
+      earth_radius_m: 6378137.0,
+      dt_spike_ms: 12.0,
+      hacc_milestones_m: [10.0, 5.0, 3.0]
+    };
+
+    const REQUIRED_COLS = [
+      "time_s", "distance_m", "accel_mps2",
+      "ax_g", "ay_g", "az_g",
+      "gx_dps", "gy_dps", "gz_dps",
+      "fix_type", "siv", "lat_deg", "lon_deg",
+      "gnss_speed_mps", "hacc_m"
+    ];
+
+    const FORBIDDEN_KEY_RE = /(^|_)(lat|lon|latitude|longitude|origin_deg)(_|$)/i;
+
+    // =========================================================================
+    // Pure analysis core (1:1 port of scripts/analyze_sprint.py v1.1.0, float64)
+    // =========================================================================
+
+    function sanitizeForJson(obj) {
+      if (obj === null || obj === undefined) return null;
+      if (typeof obj === "boolean" || typeof obj === "string") return obj;
+      if (typeof obj === "number") return Number.isFinite(obj) ? obj : null;
+      if (Array.isArray(obj)) return obj.map((v) => sanitizeForJson(v));
+      if (typeof obj === "object") {
+        const out = {};
+        for (const [k, v] of Object.entries(obj)) {
+          out[String(k)] = sanitizeForJson(v);
+        }
+        return out;
+      }
+      return String(obj);
+    }
+
+    function roundOrNone(val, digits = 4) {
+      if (val === null || val === undefined || !Number.isFinite(val)) return null;
+      const p = Math.pow(10, digits);
+      const r = Math.round((val + Number.EPSILON) * p) / p;
+      return Object.is(r, -0) ? 0 : r;
+    }
+
+    function assertNoRawCoordKeys(obj, path = "$") {
+      if (Array.isArray(obj)) {
+        for (let i = 0; i < obj.length; i++) assertNoRawCoordKeys(obj[i], `${path}[${i}]`);
+        return;
+      }
+      if (obj && typeof obj === "object") {
+        for (const [k, v] of Object.entries(obj)) {
+          if (FORBIDDEN_KEY_RE.test(String(k))) {
+            throw new Error(`Forbidden coordinate key detected: ${path}.${k}`);
+          }
+          assertNoRawCoordKeys(v, `${path}.${k}`);
+        }
+      }
+    }
+
+    function arrayMin(arr) {
+      let m = Infinity;
+      for (let i = 0; i < arr.length; i++) if (arr[i] < m) m = arr[i];
+      return m;
+    }
+
+    function arrayMax(arr) {
+      let m = -Infinity;
+      for (let i = 0; i < arr.length; i++) if (arr[i] > m) m = arr[i];
+      return m;
+    }
+
+    function arrayMean(arr, lo = 0, hi = arr.length) {
+      const cnt = hi - lo;
+      if (cnt <= 0) return 0;
+      let sum = 0;
+      for (let i = lo; i < hi; i++) sum += arr[i];
+      return sum / cnt;
+    }
+
+    function arrayMedian(arr) {
+      if (arr.length === 0) return 0;
+      const copy = Array.from(arr).sort((a, b) => a - b);
+      const mid = Math.floor(copy.length / 2);
+      return copy.length % 2 === 1 ? copy[mid] : 0.5 * (copy[mid - 1] + copy[mid]);
+    }
+
+    function arrayStd(arr) {
+      if (arr.length === 0) return 0;
+      const m = arrayMean(arr);
+      let s = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const d = arr[i] - m;
+        s += d * d;
+      }
+      return Math.sqrt(s / arr.length);
+    }
+
+    function computeDtArray(timeS) {
+      const n = timeS.length;
+      const dt = new Float64Array(n);
+      for (let i = 1; i < n; i++) dt[i] = timeS[i] - timeS[i - 1];
+      return dt;
+    }
+
+    function trapezoidalDistance(timeS, speedMps) {
+      const n = timeS.length;
+      const dist = new Float64Array(n);
+      for (let i = 1; i < n; i++) {
+        const dt = timeS[i] - timeS[i - 1];
+        dist[i] = dt > 0 ? dist[i - 1] + 0.5 * (speedMps[i - 1] + speedMps[i]) * dt : dist[i - 1];
+      }
+      return dist;
+    }
+
+    function centeredMovingAverage(values, windowSize) {
+      const n = values.length;
+      const out = new Float64Array(n);
+      if (n === 0) return out;
+      const w = Math.max(1, Math.floor(windowSize));
+      const half = Math.floor(w / 2);
+      for (let i = 0; i < n; i++) {
+        const lo = Math.max(0, i - half);
+        const hi = Math.min(n, i + half + 1);
+        out[i] = arrayMean(values, lo, hi);
+      }
+      return out;
+    }
+
+    function extractGnssUpdateIndices(latDeg, lonDeg, gnssSpeedMps) {
+      const n = gnssSpeedMps.length;
+      if (n === 0) return [];
+      const indices = [0];
+      for (let i = 1; i < n; i++) {
+        if (
+          gnssSpeedMps[i] !== gnssSpeedMps[i - 1] ||
+          latDeg[i] !== latDeg[i - 1] ||
+          lonDeg[i] !== lonDeg[i - 1]
+        ) {
+          indices.push(i);
+        }
+      }
+      return indices;
+    }
+
+    function computeSmoothedDvdt(timeS, speedMps, windowSize) {
+      const n = timeS.length;
+      const smooth = centeredMovingAverage(speedMps, windowSize);
+      const dvdt = new Float64Array(n);
+      if (n < 2) return { smooth, dvdt };
+      for (let i = 0; i < n; i++) {
+        let dt, dv;
+        if (i === 0) {
+          dt = timeS[1] - timeS[0];
+          dv = smooth[1] - smooth[0];
+        } else if (i === n - 1) {
+          dt = timeS[n - 1] - timeS[n - 2];
+          dv = smooth[n - 1] - smooth[n - 2];
+        } else {
+          dt = timeS[i + 1] - timeS[i - 1];
+          dv = smooth[i + 1] - smooth[i - 1];
+        }
+        dvdt[i] = dt > 0 ? dv / dt : 0;
+      }
+      return { smooth, dvdt };
+    }
+
+    function linearInterpSeries(xSrc, ySrc, xDst) {
+      const m = xSrc.length;
+      const n = xDst.length;
+      const out = new Float64Array(n);
+      if (m === 0 || n === 0) return out;
+      if (m === 1) {
+        out.fill(ySrc[0]);
+        return out;
+      }
+      let j = 0;
+      for (let i = 0; i < n; i++) {
+        const x = xDst[i];
+        if (x <= xSrc[0]) { out[i] = ySrc[0]; continue; }
+        if (x >= xSrc[m - 1]) { out[i] = ySrc[m - 1]; continue; }
+        while (j < m - 2 && xSrc[j + 1] < x) j++;
+        const x0 = xSrc[j];
+        const x1 = xSrc[j + 1];
+        const denom = x1 - x0;
+        const frac = denom > 0 ? (x - x0) / denom : 0;
+        out[i] = ySrc[j] + frac * (ySrc[j + 1] - ySrc[j]);
+      }
+      return out;
+    }
+
+    function summarizeSignedExtrema(timeS, values) {
+      if (values.length === 0) {
+        return { max: null, max_time_s: null, min: null, min_time_s: null, abs_max: null, abs_max_signed: null, abs_max_time_s: null };
+      }
+      let imax = 0, imin = 0, iabs = 0;
+      for (let i = 1; i < values.length; i++) {
+        if (values[i] > values[imax]) imax = i;
+        if (values[i] < values[imin]) imin = i;
+        if (Math.abs(values[i]) > Math.abs(values[iabs])) iabs = i;
+      }
+      return {
+        max: roundOrNone(values[imax], 3),
+        max_time_s: roundOrNone(timeS[imax], 3),
+        min: roundOrNone(values[imin], 3),
+        min_time_s: roundOrNone(timeS[imin], 3),
+        abs_max: roundOrNone(Math.abs(values[iabs]), 3),
+        abs_max_signed: roundOrNone(values[iabs], 3),
+        abs_max_time_s: roundOrNone(timeS[iabs], 3)
+      };
+    }
+
+    function findStartIndex(speedMps, startMode, startSpeed) {
+      if (startMode === "csv" || speedMps.length === 0) return { index: 0, found: true };
+      for (let i = 0; i < speedMps.length; i++) {
+        if (speedMps[i] >= startSpeed) return { index: i, found: true };
+      }
+      return { index: 0, found: false };
+    }
+
+    function computeSplits(timeS, distanceM, gnssSpeedMps, haccM, startIdx, splitM) {
+      const n = timeS.length;
+      if (n < 2 || startIdx >= n - 1 || splitM <= 0) return [];
+      const t0 = timeS[startIdx];
+      const d0 = distanceM[startIdx];
+      const len = n - startIdx;
+      const relD = new Float64Array(len);
+      const relT = new Float64Array(len);
+      for (let i = 0; i < len; i++) {
+        relD[i] = distanceM[startIdx + i] - d0;
+        relT[i] = timeS[startIdx + i] - t0;
+      }
+      const totalD = relD[len - 1];
+      if (totalD <= 0) return [];
+
+      const targets = [];
+      let k = 1;
+      while (k * splitM <= totalD + 1e-9) {
+        targets.push([((k - 1) * splitM), Math.min(k * splitM, totalD), false]);
+        k++;
+      }
+      const prevEnd = (k - 1) * splitM;
+      if (totalD - prevEnd > 1e-6) {
+        targets.push([prevEnd, totalD, true]);
+      }
+
+      const interpTimeAndIdx = (targetD) => {
+        if (targetD <= 0) return { t: relT[0], idx: 0 };
+        for (let i = 1; i < len; i++) {
+          if (relD[i] >= targetD) {
+            const denom = relD[i] - relD[i - 1];
+            const frac = denom > 0 ? (targetD - relD[i - 1]) / denom : 0;
+            return { t: relT[i - 1] + frac * (relT[i] - relT[i - 1]), idx: i };
+          }
+        }
+        return { t: relT[len - 1], idx: len - 1 };
+      };
+
+      const splits = [];
+      for (const [dStart, dEnd, isPartial] of targets) {
+        const s0 = interpTimeAndIdx(dStart);
+        const s1 = interpTimeAndIdx(dEnd);
+        const segTime = s1.t - s0.t;
+        const segDist = dEnd - dStart;
+        const avgSpd = segTime > 0 ? segDist / segTime : 0;
+        const lo = Math.max(0, s0.idx);
+        const hi = Math.max(lo + 1, Math.min(len, s1.idx + 1));
+        let maxSpd = -Infinity;
+        let hSum = 0;
+        let hCnt = 0;
+        for (let i = lo; i < hi; i++) {
+          const sv = gnssSpeedMps[startIdx + i];
+          if (sv > maxSpd) maxSpd = sv;
+          const hv = haccM[startIdx + i];
+          if (hv >= 0) { hSum += hv; hCnt++; }
+        }
+        splits.push({
+          start_m: roundOrNone(dStart, 3),
+          end_m: roundOrNone(dEnd, 3),
+          elapsed_from_start_s: roundOrNone(s1.t, 3),
+          abs_time_s: roundOrNone(t0 + s1.t, 3),
+          segment_time_s: roundOrNone(segTime, 3),
+          avg_speed_mps: roundOrNone(avgSpd, 3),
+          max_gnss_speed_mps: roundOrNone(maxSpd === -Infinity ? 0 : maxSpd, 3),
+          mean_hacc_m: hCnt > 0 ? roundOrNone(hSum / hCnt, 2) : null,
+          is_partial: Boolean(isPartial)
+        });
+      }
+      return splits;
+    }
+
+    function convertToLocalEnM(latDeg, lonDeg, haccM, haccThresh, earthRadiusM) {
+      // Origin lat/lon are strictly local variables and never returned or logged.
+      const n = latDeg.length;
+      const eastM = new Float64Array(n).fill(NaN);
+      const northM = new Float64Array(n).fill(NaN);
+      const validMask = new Uint8Array(n);
+
+      let originIdx = null;
+      for (let i = 0; i < n; i++) {
+        if (haccM[i] >= 0 && haccM[i] <= haccThresh && (Math.abs(latDeg[i]) > 1e-6 || Math.abs(lonDeg[i]) > 1e-6)) {
+          originIdx = i;
+          break;
+        }
+      }
+      if (originIdx === null) {
+        return { eastM, northM, validMask, trajLenM: 0, originIdx: null };
+      }
+
+      const deg2rad = Math.PI / 180;
+      const lat0Rad = latDeg[originIdx] * deg2rad;
+      const lon0Rad = lonDeg[originIdx] * deg2rad;
+      const cosLat0 = Math.cos(lat0Rad);
+
+      let trajLenM = 0;
+      let prevE = null;
+      let prevN = null;
+
+      for (let i = originIdx; i < n; i++) {
+        if (haccM[i] >= 0 && haccM[i] <= haccThresh && (Math.abs(latDeg[i]) > 1e-6 || Math.abs(lonDeg[i]) > 1e-6)) {
+          const dlat = latDeg[i] * deg2rad - lat0Rad;
+          const dlon = lonDeg[i] * deg2rad - lon0Rad;
+          const e = dlon * cosLat0 * earthRadiusM;
+          const no = dlat * earthRadiusM;
+          eastM[i] = e;
+          northM[i] = no;
+          validMask[i] = 1;
+          if (prevE !== null && prevN !== null) {
+            const de = e - prevE;
+            const dn = no - prevN;
+            trajLenM += Math.sqrt(de * de + dn * dn);
+          }
+          prevE = e;
+          prevN = no;
+        }
+      }
+      return { eastM, northM, validMask, trajLenM, originIdx };
+    }
+
+    function normalizeVec3(vx, vy, vz) {
+      const norm = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (norm <= 1e-12) return [0, 0, 1];
+      return [vx / norm, vy / norm, vz / norm];
+    }
+
+    function rotateVec3Rodrigues(vx, vy, vz, wx, wy, wz, dtS) {
+      const wNorm = Math.sqrt(wx * wx + wy * wy + wz * wz);
+      const theta = wNorm * dtS;
+      if (theta <= 1e-12) return [vx, vy, vz];
+      const invNorm = 1 / wNorm;
+      const kx = -wx * invNorm;
+      const ky = -wy * invNorm;
+      const kz = -wz * invNorm;
+      const c = Math.cos(theta);
+      const s = Math.sin(theta);
+      const dot = kx * vx + ky * vy + kz * vz;
+      const cx = ky * vz - kz * vy;
+      const cy = kz * vx - kx * vz;
+      const cz = kx * vy - ky * vx;
+      return normalizeVec3(
+        vx * c + cx * s + kx * dot * (1 - c),
+        vy * c + cy * s + ky * dot * (1 - c),
+        vz * c + cz * s + kz * dot * (1 - c)
+      );
+    }
+
+    function estimateInitialGravityUnit(axG, ayG, azG, gxDps, gyDps, gzDps, params) {
+      const n = axG.length;
+      const w = Math.min(params.static_window_samples, n);
+      if (w <= 0) return { gUnit: [0, 0, 1], start: 0, end: 0, method: "default_z" };
+
+      let bestScore = Infinity;
+      let bestStart = 0;
+      let bestEnd = w;
+      let found = false;
+      const step = Math.max(1, Math.floor(w / 5));
+
+      for (let start = 0; start <= Math.max(0, n - w); start += step) {
+        const end = Math.min(n, start + w);
+        let gSqSum = 0;
+        const aNorms = new Float64Array(end - start);
+        for (let i = start; i < end; i++) {
+          gSqSum += gxDps[i] * gxDps[i] + gyDps[i] * gyDps[i] + gzDps[i] * gzDps[i];
+          aNorms[i - start] = Math.sqrt(axG[i] * axG[i] + ayG[i] * ayG[i] + azG[i] * azG[i]);
+        }
+        const gRms = Math.sqrt(gSqSum / (end - start));
+        const aStd = arrayStd(aNorms);
+        if (gRms <= params.static_gyro_thresh_dps && aStd <= params.static_accel_std_g) {
+          const score = gRms + aStd * 100;
+          if (!found || score < bestScore) {
+            found = true;
+            bestScore = score;
+            bestStart = start;
+            bestEnd = end;
+          }
+          if (start === 0 && gRms < 1.0 && aStd < 0.01) break;
+        }
+      }
+
+      const method = found ? "detected_static_window" : "fallback_initial_window";
+      const s = found ? bestStart : 0;
+      const e = found ? bestEnd : w;
+      const gUnit = normalizeVec3(arrayMean(axG, s, e), arrayMean(ayG, s, e), arrayMean(azG, s, e));
+      return { gUnit, start: s, end: e, method };
+    }
+
+    function runComplementaryImuPrototype(timeS, axG, ayG, azG, gxDps, gyDps, gzDps, gUnitInit, compAlpha, gMps2) {
+      const n = timeS.length;
+      const dynNorm = new Float64Array(n);
+      const dynHoriz = new Float64Array(n);
+      const dynVert = new Float64Array(n);
+
+      let [gx, gy, gz] = gUnitInit;
+      const deg2rad = Math.PI / 180;
+      const oneMinusAlpha = 1 - compAlpha;
+
+      for (let i = 0; i < n; i++) {
+        let px = gx, py = gy, pz = gz;
+        if (i > 0) {
+          const dt = timeS[i] - timeS[i - 1];
+          if (dt > 0) {
+            [px, py, pz] = rotateVec3Rodrigues(gx, gy, gz, gxDps[i] * deg2rad, gyDps[i] * deg2rad, gzDps[i] * deg2rad, dt);
+          }
+        }
+        const [anx, any, anz] = normalizeVec3(axG[i], ayG[i], azG[i]);
+        [gx, gy, gz] = normalizeVec3(
+          compAlpha * px + oneMinusAlpha * anx,
+          compAlpha * py + oneMinusAlpha * any,
+          compAlpha * pz + oneMinusAlpha * anz
+        );
+
+        const dx = (axG[i] - gx) * gMps2;
+        const dy = (ayG[i] - gy) * gMps2;
+        const dz = (azG[i] - gz) * gMps2;
+        const dVert = dx * gx + dy * gy + dz * gz;
+        const dNormSq = dx * dx + dy * dy + dz * dz;
+        const dHorizSq = Math.max(0, dNormSq - dVert * dVert);
+        dynNorm[i] = Math.sqrt(dNormSq);
+        dynVert[i] = dVert;
+        dynHoriz[i] = Math.sqrt(dHorizSq);
+      }
+      return { dynNorm, dynHoriz, dynVert };
+    }
+
+    function pearsonCorr(x, y, mask = null) {
+      let sumX = 0, sumY = 0, cnt = 0;
+      for (let i = 0; i < x.length; i++) {
+        if (mask && !mask[i]) continue;
+        sumX += x[i];
+        sumY += y[i];
+        cnt++;
+      }
+      if (cnt < 2) return null;
+      const mx = sumX / cnt;
+      const my = sumY / cnt;
+      let num = 0, denX = 0, denY = 0;
+      for (let i = 0; i < x.length; i++) {
+        if (mask && !mask[i]) continue;
+        const dx = x[i] - mx;
+        const dy = y[i] - my;
+        num += dx * dy;
+        denX += dx * dx;
+        denY += dy * dy;
+      }
+      const den = Math.sqrt(denX * denY);
+      return den > 1e-12 ? num / den : null;
+    }
+
+    function computeGnssUpdateStats(timeS, gnssSpeedMps) {
+      const ch = [];
+      for (let i = 1; i < gnssSpeedMps.length; i++) {
+        if (gnssSpeedMps[i] !== gnssSpeedMps[i - 1]) ch.push(i);
+      }
+      if (ch.length < 2) {
+        return { change_count: ch.length, median_row_interval: null, median_sec_interval: null, min_sec_interval: null, max_sec_interval: null };
+      }
+      const rowDiffs = [];
+      const secDiffs = [];
+      for (let i = 1; i < ch.length; i++) {
+        rowDiffs.push(ch[i] - ch[i - 1]);
+        secDiffs.push(timeS[ch[i]] - timeS[ch[i - 1]]);
+      }
+      return {
+        change_count: ch.length,
+        median_row_interval: roundOrNone(arrayMedian(rowDiffs), 2),
+        median_sec_interval: roundOrNone(arrayMedian(secDiffs), 3),
+        min_sec_interval: roundOrNone(arrayMin(secDiffs), 3),
+        max_sec_interval: roundOrNone(arrayMax(secDiffs), 3)
+      };
+    }
+
+    function analyzeSprint(data, params, sourceFile) {
+      const {
+        time_s: timeS, distance_m: csvDist, accel_mps2: accelMps2,
+        ax_g: axG, ay_g: ayG, az_g: azG,
+        gx_dps: gxDps, gy_dps: gyDps, gz_dps: gzDps,
+        fix_type: fixType, siv, lat_deg: latDeg, lon_deg: lonDeg,
+        gnss_speed_mps: gnssSpeed, hacc_m: haccM
+      } = data;
+
+      const n = timeS.length;
+      const dt = computeDtArray(timeS);
+      const dtMsAll = new Float64Array(n);
+      const dtMsSlice = n > 1 ? new Float64Array(n - 1) : new Float64Array(0);
+      const dtSpikeMask = new Uint8Array(n);
+      let spikeCount = 0;
+      for (let i = 1; i < n; i++) {
+        const dms = dt[i] * 1000;
+        dtMsAll[i] = dms;
+        dtMsSlice[i - 1] = dms;
+        if (dms >= params.dt_spike_ms) {
+          dtSpikeMask[i] = 1;
+          spikeCount++;
+        }
+      }
+
+      const speedSmooth = centeredMovingAverage(gnssSpeed, params.speed_smooth_window);
+
+      const updIdx = extractGnssUpdateIndices(latDeg, lonDeg, gnssSpeed);
+      const tUpd = new Float64Array(updIdx.length);
+      const vUpd = new Float64Array(updIdx.length);
+      for (let i = 0; i < updIdx.length; i++) {
+        tUpd[i] = timeS[updIdx[i]];
+        vUpd[i] = gnssSpeed[updIdx[i]];
+      }
+      const dvdtUpdRaw = computeSmoothedDvdt(tUpd, vUpd, 1).dvdt;
+      const dvdtUpdW3 = computeSmoothedDvdt(tUpd, vUpd, params.gnss_dvdt_update_window).dvdt;
+      const dvdtUpdW5 = computeSmoothedDvdt(tUpd, vUpd, params.gnss_dvdt_update_window_alt).dvdt;
+      const absDvdtW3 = new Float64Array(dvdtUpdW3.length);
+      for (let i = 0; i < dvdtUpdW3.length; i++) absDvdtW3[i] = Math.abs(dvdtUpdW3[i]);
+      const absDvdtInterp = linearInterpSeries(tUpd, absDvdtW3, timeS);
+
+      const distTrap = trapezoidalDistance(timeS, gnssSpeed);
+      const traj = convertToLocalEnM(latDeg, lonDeg, haccM, params.hacc_thresh, params.earth_radius_m);
+
+      const startRef = findStartIndex(gnssSpeed, params.start_mode, params.start_speed);
+      const startIdx = startRef.index;
+      const startOffsetM = n > 0 ? distTrap[startIdx] : 0;
+      const distFromStart = new Float64Array(n).fill(NaN);
+      for (let i = startIdx; i < n; i++) distFromStart[i] = distTrap[i] - startOffsetM;
+      const splits = computeSplits(timeS, distTrap, gnssSpeed, haccM, startIdx, params.split_m);
+
+      const fixCounts = {};
+      for (let i = 0; i < n; i++) {
+        const k = String(Math.round(fixType[i]));
+        fixCounts[k] = (fixCounts[k] || 0) + 1;
+      }
+
+      const validHacc = [];
+      const trustedMask = new Uint8Array(n);
+      let trustedCount = 0;
+      let nonzeroCoordRows = 0;
+      for (let i = 0; i < n; i++) {
+        if (haccM[i] >= 0) {
+          validHacc.push(haccM[i]);
+          if (haccM[i] <= params.hacc_thresh) {
+            trustedMask[i] = 1;
+            trustedCount++;
+          }
+        }
+        if (Math.abs(latDeg[i]) > 1e-6 || Math.abs(lonDeg[i]) > 1e-6) nonzeroCoordRows++;
+      }
+
+      const haccMilestones = {};
+      for (const thr of params.hacc_milestones_m) {
+        let hit = null;
+        for (let i = 0; i < n; i++) {
+          if (haccM[i] >= 0 && haccM[i] <= thr) { hit = timeS[i]; break; }
+        }
+        haccMilestones[`le_${Math.round(thr)}m_s`] = roundOrNone(hit, 3);
+      }
+
+      let peakIdx = 0;
+      let absAccelMaxIdx = 0;
+      const gyroNorm = new Float64Array(n);
+      const absAccel = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        if (gnssSpeed[i] > gnssSpeed[peakIdx]) peakIdx = i;
+        absAccel[i] = Math.abs(accelMps2[i]);
+        if (absAccel[i] > absAccel[absAccelMaxIdx]) absAccelMaxIdx = i;
+        gyroNorm[i] = Math.sqrt(gxDps[i] * gxDps[i] + gyDps[i] * gyDps[i] + gzDps[i] * gzDps[i]);
+      }
+
+      const grav = estimateInitialGravityUnit(axG, ayG, azG, gxDps, gyDps, gzDps, params);
+      const imu = runComplementaryImuPrototype(timeS, axG, ayG, azG, gxDps, gyDps, gzDps, grav.gUnit, params.comp_alpha, params.g_mps2);
+      const dynNormSmooth = centeredMovingAverage(imu.dynNorm, params.imu_corr_smooth_window);
+      const dynHorizSmooth = centeredMovingAverage(imu.dynHoriz, params.imu_corr_smooth_window);
+      const absAccelSmooth = centeredMovingAverage(absAccel, params.imu_corr_smooth_window);
+
+      let dynNormPeakIdx = 0, dynHorizPeakIdx = 0;
+      for (let i = 1; i < n; i++) {
+        if (imu.dynNorm[i] > imu.dynNorm[dynNormPeakIdx]) dynNormPeakIdx = i;
+        if (imu.dynHoriz[i] > imu.dynHoriz[dynHorizPeakIdx]) dynHorizPeakIdx = i;
+      }
+
+      const corrBundle = (mask) => ({
+        abs_accel_vs_abs_dvdt_smooth: roundOrNone(pearsonCorr(absAccelSmooth, absDvdtInterp, mask), 3),
+        dyn_norm_vs_abs_dvdt_smooth: roundOrNone(pearsonCorr(dynNormSmooth, absDvdtInterp, mask), 3),
+        dyn_horiz_vs_abs_dvdt_smooth: roundOrNone(pearsonCorr(dynHorizSmooth, absDvdtInterp, mask), 3),
+        dyn_horiz_vs_gnss_speed_smooth: roundOrNone(pearsonCorr(dynHorizSmooth, speedSmooth, mask), 3),
+        abs_accel_vs_gnss_speed_smooth: roundOrNone(pearsonCorr(absAccelSmooth, speedSmooth, mask), 3),
+        dyn_norm_vs_gnss_speed_smooth: roundOrNone(pearsonCorr(dynNormSmooth, speedSmooth, mask), 3)
+      });
+
+      const dvdtW3Stats = summarizeSignedExtrema(tUpd, dvdtUpdW3);
+      const dvdtRawStats = summarizeSignedExtrema(tUpd, dvdtUpdRaw);
+      const dvdtW5Stats = summarizeSignedExtrema(tUpd, dvdtUpdW5);
+
+      let trajPtCount = 0;
+      for (let i = 0; i < n; i++) if (traj.validMask[i]) trajPtCount++;
+
+      const summary = sanitizeForJson({
+        schema_version: SCHEMA_VERSION,
+        source_file: sourceFile,
+        params: { ...params },
+        quality: {
+          row_count: n,
+          duration_s: roundOrNone(n > 1 ? timeS[n - 1] - timeS[0] : 0, 3),
+          dt_ms: {
+            min: roundOrNone(dtMsSlice.length > 0 ? arrayMin(dtMsSlice) : 0, 2),
+            median: roundOrNone(dtMsSlice.length > 0 ? arrayMedian(dtMsSlice) : 0, 2),
+            mean: roundOrNone(dtMsSlice.length > 0 ? arrayMean(dtMsSlice) : 0, 3),
+            max: roundOrNone(dtMsSlice.length > 0 ? arrayMax(dtMsSlice) : 0, 2),
+            count_ge_12ms: spikeCount
+          },
+          fix_type_counts: fixCounts,
+          siv: {
+            min: n > 0 ? Math.round(arrayMin(siv)) : 0,
+            max: n > 0 ? Math.round(arrayMax(siv)) : 0
+          },
+          hacc_m: {
+            min: validHacc.length > 0 ? roundOrNone(arrayMin(validHacc), 2) : null,
+            max: validHacc.length > 0 ? roundOrNone(arrayMax(validHacc), 2) : null,
+            valid_rows: validHacc.length,
+            trusted_rows_le_thresh: trajPtCount,
+            first_reach_s: haccMilestones
+          },
+          gnss_update_points: updIdx.length,
+          gnss_speed_update: computeGnssUpdateStats(timeS, gnssSpeed),
+          gnss_dvdt_10hz: {
+            method: "10Hz update points central difference (avoids ZOH step artifacts)",
+            primary_window: params.gnss_dvdt_update_window,
+            primary: dvdtW3Stats,
+            raw: dvdtRawStats,
+            alt_window: params.gnss_dvdt_update_window_alt,
+            alt: dvdtW5Stats
+          },
+          peak_gnss_speed: {
+            speed_mps: roundOrNone(n > 0 ? gnssSpeed[peakIdx] : 0, 3),
+            time_s: roundOrNone(n > 0 ? timeS[peakIdx] : 0, 3),
+            hacc_m: n > 0 ? roundOrNone(haccM[peakIdx], 2) : null
+          },
+          imu_abs_accel_max: {
+            accel_mps2: roundOrNone(n > 0 ? absAccel[absAccelMaxIdx] : 0, 3),
+            time_s: roundOrNone(n > 0 ? timeS[absAccelMaxIdx] : 0, 3)
+          },
+          coord_privacy_check: {
+            raw_coords_exported: false,
+            nonzero_coord_rows: nonzeroCoordRows,
+            trusted_traj_points: trajPtCount,
+            origin_time_s: traj.originIdx !== null ? roundOrNone(timeS[traj.originIdx], 3) : null
+          },
+          start_reference: {
+            mode: params.start_mode,
+            threshold_mps: roundOrNone(params.start_speed, 3),
+            found: startRef.found,
+            start_index: startIdx,
+            start_time_s: roundOrNone(n > 0 ? timeS[startIdx] : 0, 3),
+            distance_offset_m: roundOrNone(startOffsetM, 3)
+          }
+        },
+        distance_comparison: {
+          csv_distance_m_final: roundOrNone(n > 0 ? csvDist[n - 1] : 0, 3),
+          recomputed_trapezoidal_m: roundOrNone(n > 0 ? distTrap[n - 1] : 0, 3),
+          from_start_trapezoidal_m: roundOrNone(n > 0 ? distTrap[n - 1] - startOffsetM : 0, 3),
+          trusted_trajectory_length_m: roundOrNone(traj.trajLenM, 3),
+          trusted_trajectory_hacc_thresh_m: roundOrNone(params.hacc_thresh, 2)
+        },
+        splits,
+        imu_prototype: {
+          note: "参考試算: 動き出し・ターン時の姿勢変化が大きいため動的加速度は傾向確認用。既定 comp_alpha=0.995 (100Hz 時定数 ~2.0s) は 0.98 (~0.5s) より加減速による重力方向の引きずりを抑えるが、hAcc<=5m 区間の相関差はごく小さい。",
+          static_window_method: grav.method,
+          static_window_time_s: [
+            roundOrNone(n > 0 ? timeS[grav.start] : 0, 3),
+            roundOrNone(n > 0 ? timeS[Math.max(0, grav.end - 1)] : 0, 3)
+          ],
+          initial_gravity_unit: grav.gUnit.map((v) => roundOrNone(v, 5)),
+          comp_alpha: roundOrNone(params.comp_alpha, 4),
+          peak_dyn_norm_mps2: roundOrNone(n > 0 ? imu.dynNorm[dynNormPeakIdx] : 0, 3),
+          peak_dyn_norm_time_s: roundOrNone(n > 0 ? timeS[dynNormPeakIdx] : 0, 3),
+          peak_dyn_horiz_mps2: roundOrNone(n > 0 ? imu.dynHoriz[dynHorizPeakIdx] : 0, 3),
+          peak_dyn_horiz_time_s: roundOrNone(n > 0 ? timeS[dynHorizPeakIdx] : 0, 3),
+          gnss_dvdt_10hz_primary: dvdtW3Stats,
+          trusted_hacc_row_count: trustedCount,
+          correlations_all: corrBundle(null),
+          correlations_trusted_hacc_only: corrBundle(trustedMask)
+        }
+      });
+
+      assertNoRawCoordKeys(summary);
+
+      return {
+        summary,
+        series: {
+          timeS, dtMs: dtMsAll, dtSpikeMask,
+          gnssSpeed, speedSmooth, tUpd, dvdtUpdW3,
+          distTrap, distFromStart, haccM, siv,
+          accelMps2, dynNorm: imu.dynNorm, dynHoriz: imu.dynHoriz,
+          gyroNorm, eastM: traj.eastM, northM: traj.northM, trajValidMask: traj.validMask
+        }
+      };
+    }
+
+    // =========================================================================
+    // CSV parsing & status redaction
+    // =========================================================================
+
+    function parseCsvText(csvText) {
+      const rawLines = csvText.replace(/\r/g, "").split("\n");
+      let headerIdx = -1;
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i].trim();
+        if (line) { headerIdx = i; break; }
+      }
+      if (headerIdx === -1) throw new Error("CSV データが空です。");
+
+      const headers = rawLines[headerIdx].split(",").map((s) => s.trim());
+      const missing = REQUIRED_COLS.filter((c) => !headers.includes(c));
+      if (missing.length > 0) {
+        throw new Error(`必須列が不足しています: ${missing.join(", ")}`);
+      }
+      const colIdx = {};
+      for (const c of REQUIRED_COLS) colIdx[c] = headers.indexOf(c);
+      const expCols = headers.length;
+      const buckets = {};
+      for (const c of REQUIRED_COLS) buckets[c] = [];
+
+      let badCols = 0;
+      for (let i = headerIdx + 1; i < rawLines.length; i++) {
+        const line = rawLines[i].trim();
+        if (!line) continue;
+        const parts = line.split(",");
+        if (parts.length !== expCols) {
+          badCols++;
+          continue;
+        }
+        let valid = true;
+        const vals = {};
+        for (const c of REQUIRED_COLS) {
+          const v = Number(parts[colIdx[c]]);
+          if (!Number.isFinite(v)) { valid = false; break; }
+          vals[c] = v;
+        }
+        if (!valid) { badCols++; continue; }
+        for (const c of REQUIRED_COLS) buckets[c].push(vals[c]);
+      }
+
+      if (buckets.time_s.length < 2) {
+        throw new Error("有効なデータ行が 2 行未満です。");
+      }
+
+      const data = {};
+      for (const c of REQUIRED_COLS) data[c] = Float64Array.from(buckets[c]);
+      return { data, rowCount: buckets.time_s.length, badCols, expCols };
+    }
+
+    function redactStatusText(text) {
+      const lines = text.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+      const headerLine = lines.find((l) => l.includes("lat_deg") || l.includes("lon_deg"));
+      if (!headerLine) return lines.join("\n");
+      const headers = headerLine.split(",");
+      return lines.map((line) => {
+        if (line.startsWith("#") || line.startsWith("t_s,") || line.startsWith("time_s,")) return line;
+        const parts = line.split(",");
+        if (parts.length !== headers.length) return line;
+        for (const col of ["lat_deg", "lon_deg"]) {
+          const idx = headers.indexOf(col);
+          if (idx >= 0) {
+            const v = Number(parts[idx]);
+            if (Number.isFinite(v) && Math.abs(v) > 1e-6) parts[idx] = "<REDACTED>";
+          }
+        }
+        return parts.join(",");
+      }).join("\n");
+    }
+
+    // =========================================================================
+    // Canvas drawing helpers (high DPI, responsive, zero raw coords)
+    // =========================================================================
+
+    function setupCanvas(canvas, cssHeight) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(240, Math.floor(rect.width || 320));
+      const cssH = cssHeight;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.height = `${cssH}px`;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      return { ctx, w: cssW, h: cssH };
+    }
+
+    function niceRange(minV, maxV, padFrac = 0.08) {
+      if (!Number.isFinite(minV) || !Number.isFinite(maxV)) return [0, 1];
+      if (Math.abs(maxV - minV) < 1e-9) return [minV - 1, maxV + 1];
+      const pad = (maxV - minV) * padFrac;
+      return [minV - pad, maxV + pad];
+    }
+
+    function drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, xLabel, yLabel, yColor = "#475569") {
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
+      const yTicks = 4;
+      for (let i = 0; i <= yTicks; i++) {
+        const frac = i / yTicks;
+        const y = pad.top + ph - frac * ph;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + pw, y);
+        ctx.stroke();
+        const val = yMin + frac * (yMax - yMin);
+        ctx.fillStyle = yColor;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(val.toFixed(Math.abs(yMax - yMin) >= 10 ? 0 : 1), pad.left - 5, y);
+      }
+      const xTicks = 5;
+      for (let i = 0; i <= xTicks; i++) {
+        const frac = i / xTicks;
+        const x = pad.left + frac * pw;
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, pad.top + ph);
+        ctx.stroke();
+        const val = xMin + frac * (xMax - xMin);
+        ctx.fillStyle = "#475569";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(val.toFixed(Math.abs(xMax - xMin) >= 10 ? 0 : 1), x, pad.top + ph + 4);
+      }
+      ctx.strokeStyle = "#94a3b8";
+      ctx.strokeRect(pad.left, pad.top, pw, ph);
+
+      if (xLabel) {
+        ctx.fillStyle = "#334155";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(xLabel, pad.left + pw / 2, pad.top + ph + 28);
+      }
+      if (yLabel) {
+        ctx.save();
+        ctx.translate(10, pad.top + ph / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = yColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(yLabel, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function shadeUntrustedHacc(ctx, pad, pw, ph, timeS, haccM, thresh, toX) {
+      let inSeg = false;
+      let tStart = 0;
+      ctx.fillStyle = "rgba(217, 83, 79, 0.10)";
+      for (let i = 0; i < timeS.length; i++) {
+        const bad = haccM[i] < 0 || haccM[i] > thresh;
+        if (bad && !inSeg) { tStart = timeS[i]; inSeg = true; }
+        else if (!bad && inSeg) {
+          const x0 = toX(tStart), x1 = toX(timeS[i]);
+          ctx.fillRect(x0, pad.top, Math.max(0.5, x1 - x0), ph);
+          inSeg = false;
+        }
+      }
+      if (inSeg && timeS.length > 0) {
+        const x0 = toX(tStart), x1 = toX(timeS[timeS.length - 1]);
+        ctx.fillRect(x0, pad.top, Math.max(0.5, x1 - x0), ph);
+      }
+    }
+
+    function strokeSeries(ctx, xs, ys, toX, toY, color, width = 1.5, dash = []) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < xs.length; i++) {
+        if (!Number.isFinite(ys[i])) { started = false; continue; }
+        const x = toX(xs[i]), y = toY(ys[i]);
+        if (!started) { ctx.moveTo(x, y); started = true; }
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function speedToColor(t) {
+      const c = Math.max(0, Math.min(1, t));
+      // Viridis-like approximation
+      const stops = [
+        [68, 1, 84],
+        [59, 82, 139],
+        [33, 145, 140],
+        [94, 201, 98],
+        [253, 231, 37]
+      ];
+      const pos = c * (stops.length - 1);
+      const idx = Math.min(stops.length - 2, Math.floor(pos));
+      const f = pos - idx;
+      const r = Math.round(stops[idx][0] + f * (stops[idx + 1][0] - stops[idx][0]));
+      const g = Math.round(stops[idx][1] + f * (stops[idx + 1][1] - stops[idx][1]));
+      const b = Math.round(stops[idx][2] + f * (stops[idx + 1][2] - stops[idx][2]));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function renderCharts(result) {
+      const { summary, series: s } = result;
+      const t = s.timeS;
+      if (t.length < 2) return;
+      const xMin = t[0], xMax = t[t.length - 1];
+      const hThresh = summary.params.hacc_thresh;
+
+      // 1. Speed
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvasSpeed"), 205);
+        const pad = { left: 46, right: 12, top: 10, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const [yMin, yMax] = [0, Math.max(1, arrayMax(s.gnssSpeed) * 1.12)];
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+        const toY = (y) => pad.top + ph - ((y - yMin) / (yMax - yMin || 1)) * ph;
+        shadeUntrustedHacc(ctx, pad, pw, ph, t, s.haccM, hThresh, toX);
+        drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, "time_s", "m/s");
+        strokeSeries(ctx, t, s.gnssSpeed, toX, toY, "#7fb3d5", 1.1);
+        strokeSeries(ctx, t, s.speedSmooth, toX, toY, "#0b3c5d", 2.0);
+        const pk = summary.quality.peak_gnss_speed;
+        if (pk.time_s !== null && pk.speed_mps !== null) {
+          const px = toX(pk.time_s), py = toY(pk.speed_mps);
+          ctx.fillStyle = "#d62728";
+          ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 2. Distance
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvasDist"), 195);
+        const pad = { left: 46, right: 12, top: 10, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const [yMin, yMax] = [0, Math.max(1, arrayMax(s.distTrap) * 1.12)];
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+        const toY = (y) => pad.top + ph - ((y - yMin) / (yMax - yMin || 1)) * ph;
+        shadeUntrustedHacc(ctx, pad, pw, ph, t, s.haccM, hThresh, toX);
+        drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, "time_s", "m");
+        strokeSeries(ctx, t, s.distTrap, toX, toY, "#2ca02c", 1.8);
+        strokeSeries(ctx, t, s.distFromStart, toX, toY, "#117864", 1.5, [5, 3]);
+        const sr = summary.quality.start_reference;
+        if (sr.start_time_s !== null) {
+          const sx = toX(sr.start_time_s);
+          ctx.save();
+          ctx.strokeStyle = "#555"; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, pad.top + ph); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#334155"; ctx.font = "9px sans-serif"; ctx.textAlign = "left";
+          ctx.fillText(`Start ${sr.start_time_s.toFixed(2)}s (+${sr.distance_offset_m.toFixed(2)}m)`, Math.min(sx + 3, pad.left + pw - 95), pad.top + 10);
+          for (const sp of summary.splits) {
+            if (sp.is_partial) continue;
+            const tx = toX(sp.abs_time_s);
+            ctx.strokeStyle = "#ff7f0e"; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+            ctx.beginPath(); ctx.moveTo(tx, pad.top); ctx.lineTo(tx, pad.top + ph); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#c2410c"; ctx.font = "9px sans-serif";
+            ctx.fillText(`${Math.round(sp.end_m)}m`, tx + 2, toY(sp.end_m) - 2);
+          }
+          ctx.restore();
+        }
+      }
+
+      // 3. hAcc & SIV
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvasHacc"), 185);
+        const pad = { left: 46, right: 40, top: 10, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const validH = [];
+        for (let i = 0; i < s.haccM.length; i++) if (s.haccM[i] >= 0) validH.push(s.haccM[i]);
+        const hMax = Math.max(hThresh * 1.5, validH.length > 0 ? arrayMax(validH) * 1.05 : 10);
+        const sMin = Math.max(0, Math.floor(arrayMin(s.siv)) - 0.5);
+        const sMax = Math.ceil(arrayMax(s.siv)) + 0.5;
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+        const toYh = (y) => pad.top + ph - (y / (hMax || 1)) * ph;
+        const toYs = (y) => pad.top + ph - ((y - sMin) / (sMax - sMin || 1)) * ph;
+        shadeUntrustedHacc(ctx, pad, pw, ph, t, s.haccM, hThresh, toX);
+        drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, 0, hMax, "time_s", "hAcc(m)", "#d62728");
+
+        const hPlot = Float64Array.from(s.haccM, (v) => (v >= 0 ? v : NaN));
+        strokeSeries(ctx, t, hPlot, toX, toYh, "#d62728", 1.5);
+        const thY = toYh(hThresh);
+        ctx.save(); ctx.strokeStyle = "#d62728"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.left, thY); ctx.lineTo(pad.left + pw, thY); ctx.stroke(); ctx.restore();
+
+        // SIV step
+        ctx.save(); ctx.strokeStyle = "#9467bd"; ctx.lineWidth = 1.4; ctx.beginPath();
+        for (let i = 0; i < t.length; i++) {
+          const x = toX(t[i]), y = toYs(s.siv[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else { ctx.lineTo(x, toYs(s.siv[i - 1])); ctx.lineTo(x, y); }
+        }
+        ctx.stroke(); ctx.restore();
+
+        // Right axis ticks for SIV
+        ctx.fillStyle = "#9467bd"; ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        for (let sv = Math.ceil(sMin); sv <= Math.floor(sMax); sv++) {
+          ctx.fillText(String(sv), pad.left + pw + 5, toYs(sv));
+        }
+      }
+
+      // 4. Relative trajectory (equal aspect)
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvasTraj"), 280);
+        const pad = { left: 46, right: 16, top: 14, bottom: 30 };
+        const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+        const pts = [];
+        let eMin = Infinity, eMax = -Infinity, nMin = Infinity, nMax = -Infinity;
+        let vMin = Infinity, vMax = -Infinity;
+        for (let i = 0; i < s.eastM.length; i++) {
+          if (!s.trajValidMask[i]) continue;
+          const e = s.eastM[i], no = s.northM[i], sp = s.gnssSpeed[i];
+          pts.push([e, no, sp]);
+          if (e < eMin) eMin = e; if (e > eMax) eMax = e;
+          if (no < nMin) nMin = no; if (no > nMax) nMax = no;
+          if (sp < vMin) vMin = sp; if (sp > vMax) vMax = sp;
+        }
+        if (pts.length === 0) {
+          ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(`hAcc <= ${hThresh} m の有効点がありません`, w / 2, h / 2);
+        } else {
+          const span = Math.max(2, eMax - eMin, nMax - nMin) * 1.15;
+          const eMid = 0.5 * (eMin + eMax), nMid = 0.5 * (nMin + nMax);
+          const scale = Math.min(pw, ph) / span;
+          const toX = (e) => pad.left + pw / 2 + (e - eMid) * scale;
+          const toY = (no) => pad.top + ph / 2 - (no - nMid) * scale;
+          const halfW = (pw / 2) / scale, halfH = (ph / 2) / scale;
+          drawGridAndAxes(ctx, pad, pw, ph, eMid - halfW, eMid + halfW, nMid - halfH, nMid + halfH, "Relative East (m)", "North (m)");
+
+          ctx.strokeStyle = "rgba(100,116,139,0.45)"; ctx.lineWidth = 0.8; ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const x = toX(pts[i][0]), y = toY(pts[i][1]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const vSpan = vMax - vMin || 1;
+          for (let i = 0; i < pts.length; i += Math.max(1, Math.floor(pts.length / 400))) {
+            ctx.fillStyle = speedToColor((pts[i][2] - vMin) / vSpan);
+            ctx.beginPath(); ctx.arc(toX(pts[i][0]), toY(pts[i][1]), 2.6, 0, Math.PI * 2); ctx.fill();
+          }
+          // Start / End
+          ctx.fillStyle = "#2ca02c"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(toX(pts[0][0]), toY(pts[0][1]), 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#d62728";
+          ctx.beginPath(); ctx.arc(toX(pts[pts.length - 1][0]), toY(pts[pts.length - 1][1]), 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      }
+
+      // 5. IMU charts (rendered only when details is open or width > 0)
+      const imuOpen = document.getElementById("imuDetails").open;
+      if (imuOpen) {
+        // 5a: accel_mps2 vs 10Hz dv/dt (w=3)
+        {
+          const { ctx, w, h } = setupCanvas(document.getElementById("canvasImu1"), 185);
+          const pad = { left: 46, right: 12, top: 10, bottom: 28 };
+          const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+          const [yMin, yMax] = niceRange(Math.min(arrayMin(s.accelMps2), arrayMin(s.dvdtUpdW3)), Math.max(arrayMax(s.accelMps2), arrayMax(s.dvdtUpdW3)));
+          const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+          const toY = (y) => pad.top + ph - ((y - yMin) / (yMax - yMin || 1)) * ph;
+          shadeUntrustedHacc(ctx, pad, pw, ph, t, s.haccM, hThresh, toX);
+          drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, "time_s", "m/s^2");
+          strokeSeries(ctx, t, s.accelMps2, toX, toY, "#60a5fa", 0.9);
+          strokeSeries(ctx, s.tUpd, s.dvdtUpdW3, toX, toY, "#d62728", 1.7);
+        }
+        // 5b: gravity-removed dyn accel vs |dv/dt|
+        {
+          const { ctx, w, h } = setupCanvas(document.getElementById("canvasImu2"), 185);
+          const pad = { left: 46, right: 12, top: 10, bottom: 28 };
+          const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+          const absDv = Float64Array.from(s.dvdtUpdW3, (v) => Math.abs(v));
+          const [yMin, yMax] = [0, Math.max(1, arrayMax(s.dynNorm), arrayMax(absDv)) * 1.08];
+          const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+          const toY = (y) => pad.top + ph - ((y - yMin) / (yMax - yMin || 1)) * ph;
+          shadeUntrustedHacc(ctx, pad, pw, ph, t, s.haccM, hThresh, toX);
+          drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, yMin, yMax, "time_s", "m/s^2");
+          strokeSeries(ctx, t, s.dynNorm, toX, toY, "rgba(44,160,44,0.75)", 0.9);
+          strokeSeries(ctx, t, s.dynHoriz, toX, toY, "rgba(255,127,14,0.8)", 0.9);
+          strokeSeries(ctx, s.tUpd, absDv, toX, toY, "#d62728", 1.5);
+        }
+        // 5c: |gyro| and dt dots
+        {
+          const { ctx, w, h } = setupCanvas(document.getElementById("canvasImu3"), 180);
+          const pad = { left: 46, right: 38, top: 10, bottom: 28 };
+          const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+          const gMax = Math.max(10, arrayMax(s.gyroNorm) * 1.08);
+          const dMax = Math.max(20, arrayMax(s.dtMs) * 1.1);
+          const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * pw;
+          const toYg = (y) => pad.top + ph - (y / gMax) * ph;
+          const toYd = (y) => pad.top + ph - (y / dMax) * ph;
+          drawGridAndAxes(ctx, pad, pw, ph, xMin, xMax, 0, gMax, "time_s", "dps", "#6c3483");
+          for (let i = 1; i < t.length; i++) {
+            const isSpike = s.dtSpikeMask[i] === 1;
+            ctx.fillStyle = isSpike ? "rgba(227,119,194,0.85)" : "rgba(130,130,130,0.28)";
+            ctx.beginPath(); ctx.arc(toX(t[i]), toYd(s.dtMs[i]), isSpike ? 2.4 : 1.2, 0, Math.PI * 2); ctx.fill();
+          }
+          strokeSeries(ctx, t, s.gyroNorm, toX, toYg, "#6c3483", 1.2);
+          ctx.fillStyle = "#64748b"; ctx.font = "9px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(`${Math.round(dMax)}ms`, pad.left + pw + 4, pad.top + 4);
+          ctx.fillText("10ms", pad.left + pw + 4, toYd(10));
+        }
+      }
+    }
+
+    // =========================================================================
+    // UI state & rendering
+    // =========================================================================
+
+    let currentParsed = null;
+    let currentSourceName = "";
+    let currentResult = null;
+    let bleSessionBusy = false;
+
+    const el = (id) => document.getElementById(id);
+
+    function setBadge(text, cls = "") {
+      const b = el("statusBadge");
+      b.textContent = text;
+      b.className = cls ? `badge ${cls}` : "badge";
+    }
+
+    function setMsg(text, cls = "") {
+      const m = el("statusMsg");
+      m.textContent = text;
+      m.className = cls ? `msg ${cls}` : "msg";
+    }
+
+    function readParamsFromUi() {
+      const num = (id, fallback) => {
+        const v = Number(el(id).value);
+        return Number.isFinite(v) && v >= 0 ? v : fallback;
+      };
+      return {
+        ...DEFAULT_PARAMS,
+        split_m: Math.max(1, num("paramSplitM", DEFAULT_PARAMS.split_m)),
+        hacc_thresh: Math.max(0.5, num("paramHaccThresh", DEFAULT_PARAMS.hacc_thresh)),
+        start_speed: num("paramStartSpeed", DEFAULT_PARAMS.start_speed),
+        start_mode: el("paramStartMode").value === "csv" ? "csv" : "speed",
+        comp_alpha: Math.min(0.999, Math.max(0.5, num("paramCompAlpha", DEFAULT_PARAMS.comp_alpha)))
+      };
+    }
+
+    function updateUiWithResult(result) {
+      currentResult = result;
+      const s = result.summary;
+      const q = s.quality;
+      const dc = s.distance_comparison;
+      const gd = q.gnss_dvdt_10hz.primary;
+      const im = s.imu_prototype;
+
+      el("kpiSection").classList.remove("hidden");
+      el("splitSection").classList.remove("hidden");
+      el("chartsSection").classList.remove("hidden");
+      el("imuDetails").classList.remove("hidden");
+      el("exportSection").classList.remove("hidden");
+
+      el("sourceLabel").textContent = s.source_file;
+      el("kpiDistStart").textContent = `${dc.from_start_trapezoidal_m.toFixed(2)} m`;
+      el("kpiDistT0").textContent = `t=0: ${dc.recomputed_trapezoidal_m.toFixed(2)} m / 軌跡: ${dc.trusted_trajectory_length_m.toFixed(2)} m`;
+      el("kpiPeakMps").textContent = `${q.peak_gnss_speed.speed_mps.toFixed(3)} m/s`;
+      el("kpiPeakKmh").textContent = `${(q.peak_gnss_speed.speed_mps * 3.6).toFixed(2)} km/h @ ${q.peak_gnss_speed.time_s}s`;
+      el("kpiHaccMin").textContent = q.hacc_m.min !== null ? `${q.hacc_m.min.toFixed(2)} m` : "-";
+      let reachVal = q.hacc_m.first_reach_s[`le_${Math.round(s.params.hacc_thresh)}m_s`];
+      if (reachVal === undefined) {
+        reachVal = null;
+        for (let i = 0; i < result.series.haccM.length; i++) {
+          if (result.series.haccM[i] >= 0 && result.series.haccM[i] <= s.params.hacc_thresh) {
+            reachVal = roundOrNone(result.series.timeS[i], 3);
+            break;
+          }
+        }
+      }
+      el("kpiHaccReach").textContent = `<= ${s.params.hacc_thresh}m: ${reachVal !== null ? reachVal + "s" : "未到達"}`;
+      el("kpiDuration").textContent = `${q.duration_s.toFixed(2)} s`;
+      el("kpiRows").textContent = `${q.row_count} 行 / dt平均 ${q.dt_ms.mean}ms`;
+
+      const pills = el("qualityPills");
+      pills.innerHTML = "";
+      const addPill = (text, cls = "") => {
+        const span = document.createElement("span");
+        span.className = cls ? `pill ${cls}` : "pill";
+        span.textContent = text;
+        pills.appendChild(span);
+      };
+      const fixStr = Object.entries(q.fix_type_counts).map(([k, v]) => `fix${k}:${v}`).join(" ");
+      addPill(fixStr, q.fix_type_counts["3"] > 0 ? "good" : "warn");
+      addPill(`SIV ${q.siv.min}–${q.siv.max}`);
+      addPill(`GNSS ${q.gnss_speed_update.median_sec_interval ?? "-"}s 間隔`);
+      addPill(`dt>=12ms: ${q.dt_ms.count_ge_12ms}回`);
+      addPill(`Start: ${q.start_reference.mode}@${q.start_reference.start_time_s}s`);
+
+      el("dvdtLine").textContent = `10Hz dv/dt (w=3): max +${gd.max} m/s² @ ${gd.max_time_s}s / min ${gd.min} m/s² @ ${gd.min_time_s}s / abs_max ${gd.abs_max} m/s²`;
+
+      el("splitMeta").textContent = `0m/0s = ${q.start_reference.start_time_s}s (offset ${q.start_reference.distance_offset_m}m)`;
+      const tbody = el("splitTbody");
+      tbody.innerHTML = "";
+      if (s.splits.length === 0) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td colspan="8" style="text-align:center;color:var(--muted);">到達区間なし</td>`;
+        tbody.appendChild(tr);
+      } else {
+        for (const sp of s.splits) {
+          const tr = document.createElement("tr");
+          if (sp.is_partial) tr.className = "partial";
+          tr.innerHTML = `
+            <td>${sp.start_m.toFixed(1)}–${sp.end_m.toFixed(3)}</td>
+            <td>${sp.elapsed_from_start_s.toFixed(3)}</td>
+            <td>${sp.abs_time_s.toFixed(3)}</td>
+            <td>${sp.segment_time_s.toFixed(3)}</td>
+            <td>${sp.avg_speed_mps.toFixed(3)}</td>
+            <td>${sp.max_gnss_speed_mps.toFixed(3)}</td>
+            <td>${sp.mean_hacc_m !== null ? sp.mean_hacc_m.toFixed(2) : "-"}</td>
+            <td>${sp.is_partial ? "参考(端数)" : ""}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      const ct = im.correlations_trusted_hacc_only;
+      const ca = im.correlations_all;
+      el("imuSummaryText").textContent =
+        `参考試算 (alpha=${im.comp_alpha}): hAcc<=${s.params.hacc_thresh}m (${im.trusted_hacc_row_count}行) の |dv/dt| 相関: ` +
+        `|accel|=${ct.abs_accel_vs_abs_dvdt_smooth} / dyn_norm=${ct.dyn_norm_vs_abs_dvdt_smooth} / dyn_horiz=${ct.dyn_horiz_vs_abs_dvdt_smooth} ` +
+        `(全区間 dyn_horiz=${ca.dyn_horiz_vs_abs_dvdt_smooth})`;
+
+      renderCharts(result);
+    }
+
+    function recomputeCurrent() {
+      if (!currentParsed) return;
+      const params = readParamsFromUi();
+      const result = analyzeSprint(currentParsed.data, params, currentSourceName);
+      updateUiWithResult(result);
+    }
+
+    function handleCsvLoaded(csvText, sourceName, extraStatsText = "") {
+      const parsed = parseCsvText(csvText);
+      currentParsed = parsed;
+      currentSourceName = sourceName;
+      recomputeCurrent();
+      if (extraStatsText) {
+        el("transferStatsNote").textContent = `${extraStatsText} / CSV 有効 ${parsed.rowCount} 行・列数異常 ${parsed.badCols} 行`;
+      } else {
+        el("transferStatsNote").textContent = `CSV 読込: ${sourceName} / 有効 ${parsed.rowCount} 行・列数異常 ${parsed.badCols} 行`;
+      }
+    }
+
+    // =========================================================================
+    // Web Bluetooth (single session STATUS -> STATUS_PREV -> GET; isolated REC)
+    // =========================================================================
+
+    function ensureWebBluetooth() {
+      if (!navigator.bluetooth) {
+        throw new Error("このブラウザは Web Bluetooth API に非対応です。Android Chrome（HTTPS または localhost）で開いてください。");
+      }
+    }
+
+    async function writeCommand(writeChr, cmd) {
+      const bytes = new TextEncoder().encode(cmd);
+      if (typeof writeChr.writeValueWithResponse === "function") {
+        await writeChr.writeValueWithResponse(bytes);
+      } else {
+        await writeChr.writeValue(bytes);
+      }
+    }
+
+    async function sendAndCollectBle(notifyChr, writeChr, cmd, timeoutMs, onProgress = null) {
+      const decoder = new TextDecoder("utf-8", { fatal: false });
+      const lines = [];
+      let buffer = "";
+      let totalBytes = 0;
+      let chunks = 0;
+      let badUtf8 = 0;
+      let finished = false;
+      const t0 = performance.now();
+
+      return await new Promise(async (resolve, reject) => {
+        let timer = null;
+        const cleanup = async () => {
+          if (timer !== null) { clearTimeout(timer); timer = null; }
+          notifyChr.removeEventListener("characteristicvaluechanged", onNotify);
+          try { await notifyChr.stopNotifications(); } catch (_) {}
+        };
+        const finishOk = async () => {
+          if (finished) return;
+          finished = true;
+          await cleanup();
+          const elapsedS = (performance.now() - t0) / 1000;
+          resolve({ cmd, ok: true, lines, totalBytes, chunks, badUtf8, elapsedS });
+        };
+
+        const onNotify = (event) => {
+          if (finished) return;
+          const dv = event.target.value;
+          const u8 = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+          totalBytes += u8.byteLength;
+          chunks++;
+          const text = decoder.decode(u8, { stream: true });
+          for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 0xfffd) badUtf8++;
+          buffer += text;
+
+          while (buffer.includes("\n")) {
+            const nl = buffer.indexOf("\n");
+            const line = buffer.slice(0, nl).replace(/\r/g, "").trim();
+            buffer = buffer.slice(nl + 1);
+            if (!line) continue;
+            if (cmd === "REC") {
+              if (onProgress) onProgress(line);
+              lines.push(line);
+              if (line === "ACK:REC_DONE") { finishOk(); return; }
+            } else {
+              if (line === "EOF") { finishOk(); return; }
+              lines.push(line);
+            }
+          }
+          if (cmd !== "REC" && buffer.trim() === "EOF") {
+            buffer = "";
+            finishOk();
+          } else if (onProgress && chunks % 25 === 0) {
+            onProgress(`${(totalBytes / 1024).toFixed(1)} KB 受信中...`);
+          }
+        };
+
+        try {
+          await notifyChr.startNotifications();
+          notifyChr.addEventListener("characteristicvaluechanged", onNotify);
+          timer = setTimeout(async () => {
+            if (finished) return;
+            finished = true;
+            await cleanup();
+            const elapsedS = (performance.now() - t0) / 1000;
+            resolve({ cmd, ok: false, timedOut: true, lines, totalBytes, chunks, badUtf8, elapsedS });
+          }, timeoutMs);
+          await writeCommand(writeChr, cmd);
+        } catch (err) {
+          finished = true;
+          await cleanup();
+          reject(err);
+        }
+      });
+    }
+
+    async function connectBleAndGetChars() {
+      ensureWebBluetooth();
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [
+          { name: BLE_CONFIG.DEVICE_NAME },
+          { services: [BLE_CONFIG.SVC_UUID] }
+        ],
+        optionalServices: [BLE_CONFIG.SVC_UUID]
+      });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(BLE_CONFIG.SVC_UUID);
+      const notifyChr = await service.getCharacteristic(BLE_CONFIG.NOTIFY_CHR_UUID);
+      const writeChr = await service.getCharacteristic(BLE_CONFIG.WRITE_CHR_UUID);
+      return { device, server, notifyChr, writeChr };
+    }
+
+    function describeAuthError(lines, timedOut) {
+      if (timedOut) return "BLE PIN 認証がタイムアウトしました。";
+      if (lines.includes("ERR:AUTH_LOCKED")) return "認証失敗が 5 回続いたためロック中です（30 秒後に再試行してください）。";
+      if (lines.includes("ERR:AUTH_FAIL")) return "BLE PIN が一致しません（ERR:AUTH_FAIL）。";
+      if (lines.includes("ERR:AUTH_REQUIRED")) return "セッション認証が必要です（ERR:AUTH_REQUIRED）。";
+      return "BLE PIN 認証に失敗しました。";
+    }
+
+    async function authenticateBleSession(notifyChr, writeChr, pin) {
+      const authRes = await sendAndCollectBle(notifyChr, writeChr, `AUTH:${pin}`, BLE_CONFIG.AUTH_TIMEOUT_MS);
+      if (authRes.ok && authRes.lines.includes("ACK:AUTH_OK")) {
+        return { ok: true, msg: "" };
+      }
+      return { ok: false, msg: describeAuthError(authRes.lines, !authRes.ok) };
+    }
+
+    async function runBleFetchAll() {
+      if (bleSessionBusy) return;
+      const pin = (el("blePinInput").value || "").trim();
+      if (!pin) {
+        setBadge("PIN 未入力", "warn");
+        setMsg("BLE 接続前に上の「BLE セッション PIN」を入力してください（未入力時は接続を開始しません）。", "warn");
+        el("blePinInput").focus();
+        return;
+      }
+      bleSessionBusy = true;
+      el("bleFetchBtn").disabled = true;
+      let device = null;
+      try {
+        setBadge("接続中...", "busy");
+        setMsg("BLE デバイスを選択してください...");
+        const conn = await connectBleAndGetChars();
+        device = conn.device;
+        const { notifyChr, writeChr } = conn;
+
+        // 0. Session AUTH
+        setMsg("BLE PIN 認証中...");
+        const authCheck = await authenticateBleSession(notifyChr, writeChr, pin);
+        if (!authCheck.ok) {
+          setBadge("認証失敗", "err");
+          setMsg(authCheck.msg, "err");
+          return;
+        }
+
+        const statsParts = ["AUTH:OK"];
+        const warnings = [];
+
+        // 1. STATUS
+        setMsg("STATUS（最新診断）を取得中...");
+        const stRes = await sendAndCollectBle(notifyChr, writeChr, "STATUS", BLE_CONFIG.STATUS_TIMEOUT_MS);
+        const stAuthErr = stRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+        if (stAuthErr) {
+          setBadge("認証エラー", "err");
+          setMsg(describeAuthError([stAuthErr], false), "err");
+          return;
+        }
+        el("statusLogPre").textContent = stRes.lines.length > 0 ? redactStatusText(stRes.lines.join("\n")) : "(空応答)";
+        statsParts.push(`STATUS:${stRes.ok ? "OK" : "TO"}(${stRes.totalBytes}B,bad=${stRes.badUtf8})`);
+        if (!stRes.ok) warnings.push("STATUS がタイムアウト");
+
+        // 2. STATUS_PREV (warning only on missing/error, never abort GET)
+        setMsg("STATUS_PREV（1 世代前診断）を取得中...");
+        const pvRes = await sendAndCollectBle(notifyChr, writeChr, "STATUS_PREV", BLE_CONFIG.STATUS_TIMEOUT_MS);
+        const pvAuthErr = pvRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+        if (pvAuthErr) {
+          setBadge("認証エラー", "err");
+          setMsg(describeAuthError([pvAuthErr], false), "err");
+          return;
+        }
+        const pvErr = pvRes.lines.find((l) => l.startsWith("ERR:"));
+        if (!pvRes.ok) {
+          el("statusPrevLogPre").textContent = "(タイムアウト・続行)";
+          warnings.push("STATUS_PREV タイムアウト");
+        } else if (pvRes.lines.length === 0 || pvErr) {
+          el("statusPrevLogPre").textContent = pvErr ? `(${pvErr} — 未存在または空)` : "(空応答 — 未存在)";
+          warnings.push(`STATUS_PREV: ${pvErr || "空"}`);
+        } else {
+          el("statusPrevLogPre").textContent = redactStatusText(pvRes.lines.join("\n"));
+        }
+        statsParts.push(`PREV:${pvErr || (pvRes.ok ? "OK" : "TO")}(${pvRes.totalBytes}B,bad=${pvRes.badUtf8})`);
+
+        // 3. GET (/sprint_log.csv)
+        setMsg("GET（/sprint_log.csv）を受信中...");
+        const getRes = await sendAndCollectBle(
+          notifyChr, writeChr, "GET", BLE_CONFIG.GET_TIMEOUT_MS,
+          (info) => setMsg(`GET 受信中: ${info}`)
+        );
+        const getAuthErr = getRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+        if (getAuthErr) {
+          setBadge("認証エラー", "err");
+          setMsg(describeAuthError([getAuthErr], false), "err");
+          return;
+        }
+        const csvErr = getRes.lines.find((l) => l.startsWith("ERR:"));
+        statsParts.push(`GET:${getRes.ok ? "OK" : "TO"}(${(getRes.totalBytes / 1024).toFixed(1)}KB,${getRes.elapsedS.toFixed(1)}s,bad=${getRes.badUtf8})`);
+
+        if (csvErr || getRes.lines.length < 2) {
+          setBadge("CSV なし", "warn");
+          setMsg(`CSV を取得できませんでした（${csvErr || "データなし"}）。`, "warn");
+          el("transferStatsNote").textContent = statsParts.join(" / ");
+        } else {
+          const speedKbs = getRes.elapsedS > 0 ? (getRes.totalBytes / 1024) / getRes.elapsedS : 0;
+          const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+          handleCsvLoaded(
+            getRes.lines.join("\n"),
+            `ble_sprint_${stamp}.csv`,
+            `${statsParts.join(" / ")} (${speedKbs.toFixed(2)} KB/s)`
+          );
+          if (!getRes.ok || getRes.badUtf8 > 0 || warnings.length > 0) {
+            setBadge("回収完了(注意)", "warn");
+            setMsg(`回収完了（注意: ${[...warnings, !getRes.ok ? "GET EOF未到達" : "", getRes.badUtf8 > 0 ? `bad_utf8=${getRes.badUtf8}` : ""].filter(Boolean).join(", ")}）`, "warn");
+          } else {
+            setBadge("回収完了", "ok");
+            setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s)`, "ok");
+          }
+        }
+      } catch (err) {
+        const isCancel = err && err.name === "NotFoundError";
+        setBadge(isCancel ? "キャンセル" : "エラー", isCancel ? "" : "err");
+        setMsg(isCancel ? "BLE デバイス選択がキャンセルされました。" : `BLE エラー: ${err.message || err}`, isCancel ? "" : "err");
+      } finally {
+        try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (_) {}
+        bleSessionBusy = false;
+        el("bleFetchBtn").disabled = false;
+      }
+    }
+
+    async function runManualRec() {
+      if (bleSessionBusy) return;
+      if (!el("recConfirmChk").checked) return;
+      const pin = (el("blePinInput").value || "").trim();
+      const recMsg = el("recMsg");
+      recMsg.classList.remove("hidden");
+      if (!pin) {
+        setBadge("PIN 未入力", "warn");
+        recMsg.className = "msg warn";
+        recMsg.textContent = "先に上部の「BLE セッション PIN」を入力してください（未入力時は接続を開始しません）。";
+        el("blePinInput").focus();
+        return;
+      }
+      if (!window.confirm("実機の /sprint_log.csv を上書きして手動 15 秒記録（REC）を開始しますか？")) return;
+
+      recMsg.className = "msg";
+      recMsg.textContent = "BLE デバイスに接続して認証・REC を送信します...";
+      bleSessionBusy = true;
+      el("recBtn").disabled = true;
+      el("bleFetchBtn").disabled = true;
+      let device = null;
+      try {
+        setBadge("認証中...", "busy");
+        const conn = await connectBleAndGetChars();
+        device = conn.device;
+        const authCheck = await authenticateBleSession(conn.notifyChr, conn.writeChr, pin);
+        if (!authCheck.ok) {
+          setBadge("認証失敗", "err");
+          recMsg.className = "msg err";
+          recMsg.textContent = authCheck.msg;
+          return;
+        }
+        setBadge("REC 中...", "busy");
+        const res = await sendAndCollectBle(
+          conn.notifyChr, conn.writeChr, "REC", BLE_CONFIG.REC_TIMEOUT_MS,
+          (line) => { recMsg.textContent = `実機応答: ${line}`; }
+        );
+        const recAuthErr = res.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+        if (recAuthErr) {
+          setBadge("認証エラー", "err");
+          recMsg.className = "msg err";
+          recMsg.textContent = describeAuthError([recAuthErr], false);
+        } else if (res.ok) {
+          setBadge("REC 完了", "ok");
+          recMsg.className = "msg ok";
+          recMsg.textContent = `手動記録完了（${res.lines.join(" → ")} / ${res.elapsedS.toFixed(1)}s）。回収はリセット後の「BLE 接続・一括回収」を推奨します。`;
+        } else {
+          setBadge("REC 注意", "warn");
+          recMsg.className = "msg warn";
+          recMsg.textContent = "ACK:REC_DONE をタイムアウト内に受信できませんでした。";
+        }
+      } catch (err) {
+        setBadge("エラー", "err");
+        recMsg.className = "msg err";
+        recMsg.textContent = `REC エラー: ${err.message || err}`;
+      } finally {
+        try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (_) {}
+        el("recConfirmChk").checked = false;
+        bleSessionBusy = false;
+        el("bleFetchBtn").disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // Export & event wiring
+    // =========================================================================
+
+    function getStrictSummaryJson() {
+      if (!currentResult) return "";
+      const clean = sanitizeForJson(currentResult.summary);
+      assertNoRawCoordKeys(clean);
+      return JSON.stringify(clean, null, 2) + "\n";
+    }
+
+    el("bleFetchBtn").addEventListener("click", runBleFetchAll);
+
+    el("csvFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        handleCsvLoaded(text, file.name);
+        setBadge("CSV 解析済", "ok");
+        setMsg(`ローカル CSV を解析しました: ${file.name}（外部送信なし）`, "ok");
+      } catch (err) {
+        setBadge("読込エラー", "err");
+        setMsg(`CSV 読込エラー: ${err.message || err}`, "err");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    for (const id of ["paramSplitM", "paramHaccThresh", "paramStartSpeed", "paramStartMode", "paramCompAlpha"]) {
+      el(id).addEventListener("change", recomputeCurrent);
+    }
+
+    el("imuDetails").addEventListener("toggle", () => {
+      if (currentResult && el("imuDetails").open) renderCharts(currentResult);
+    });
+
+    el("downloadJsonBtn").addEventListener("click", () => {
+      if (!currentResult) return;
+      const jsonText = getStrictSummaryJson();
+      const base = currentSourceName.replace(/\.csv$/i, "") || "sprint";
+      const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${base}_summary.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      el("exportMsg").textContent = `${base}_summary.json を保存しました（生座標なし）。`;
+    });
+
+    el("copyJsonBtn").addEventListener("click", async () => {
+      if (!currentResult) return;
+      const jsonText = getStrictSummaryJson();
+      try {
+        await navigator.clipboard.writeText(jsonText);
+        el("exportMsg").textContent = "summary.json をクリップボードにコピーしました。";
+      } catch (_) {
+        el("exportMsg").textContent = "クリップボードコピーに失敗しました。「保存」ボタンを使用してください。";
+      }
+    });
+
+    el("recConfirmChk").addEventListener("change", (e) => {
+      el("recBtn").disabled = !e.target.checked || bleSessionBusy;
+    });
+    el("recBtn").addEventListener("click", runManualRec);
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (!currentResult) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderCharts(currentResult), 120);
+    });
+  </script>
+</body>
+</html>
