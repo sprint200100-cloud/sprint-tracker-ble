@@ -2094,8 +2094,8 @@
 
     const BLE_CONNECT_MAX_ATTEMPTS = 3;
     const BLE_RETRY_DELAYS_MS = [500, 900];
-    const BLE_STABILIZE_CONNECT_MS = 200;
-    const BLE_STABILIZE_NOTIFY_MS = 150;
+    const BLE_STABILIZE_CONNECT_MS = 550;
+    const BLE_STABILIZE_NOTIFY_MS = 250;
     const BLE_CMD_GAP_MS = 100;
 
     function sleepMs(ms) {
@@ -2120,7 +2120,19 @@
       return out;
     }
 
-    function formatBleError(stage, err, attemptNum = 0, maxAttempts = BLE_CONNECT_MAX_ATTEMPTS) {
+    function formatAttemptErrorEntry(attempt, stage, err, elapsedMs) {
+      const errName = (err && err.name) ? String(err.name) : "Error";
+      const rawMsg = (err && err.message) ? String(err.message) : String(err || "");
+      const safeMsg = redactActivePinText(rawMsg);
+      return `#${attempt} [${stage}] ${errName}: ${safeMsg} (${Math.max(0, Math.round(elapsedMs))}ms)`;
+    }
+
+    function formatFailLogSuffix(attemptErrors) {
+      if (!Array.isArray(attemptErrors) || attemptErrors.length === 0) return "";
+      return ` / FAIL_LOG: ${attemptErrors.join(" | ")}`;
+    }
+
+    function formatBleError(stage, err, attemptNum = 0, maxAttempts = BLE_CONNECT_MAX_ATTEMPTS, attemptErrors = []) {
       const errName = (err && err.name) ? String(err.name) : "Error";
       const rawMsg = (err && err.message) ? String(err.message) : String(err || "");
       const safeMsg = redactActivePinText(rawMsg);
@@ -2143,7 +2155,8 @@
 
       const attemptText = attemptNum > 0 ? `（接続試行 ${attemptNum}/${maxAttempts}）` : "";
       const base = `BLE エラー [${stage}] ${errName}: ${safeMsg}${attemptText}`;
-      return hint ? `${base} / 対処: ${hint}` : base;
+      const withHint = hint ? `${base} / 対処: ${hint}` : base;
+      return `${withHint}${formatFailLogSuffix(attemptErrors)}`;
     }
 
     async function writeCommand(writeChr, cmd) {
@@ -2222,6 +2235,16 @@
       }
 
       async function sendCommand(cmd, stageLabel, timeoutMs, onProgress = null) {
+        if (closed) {
+          throw new Error("BLE セッションは既に終了しています。");
+        }
+        if (activeTask) {
+          throw new Error("GATT operation already in progress");
+        }
+        // Ensure any previous in-flight write (e.g. after timeout) has settled before next GATT op
+        try {
+          await Promise.race([pendingWritePromise, sleepMs(800)]);
+        } catch (_) {}
         if (closed) {
           throw new Error("BLE セッションは既に終了しています。");
         }
@@ -2334,7 +2357,7 @@
     }
 
     async function connectBleAndGetChars(options = {}) {
-      const { onStage = null, onAttempt = null, onStatus = null } = options;
+      const { onStage = null, onAttempt = null, onStatus = null, onAttemptError = null } = options;
       ensureWebBluetooth();
 
       if (onStage) onStage("requestDevice");
@@ -2347,6 +2370,7 @@
       });
 
       const maxAttempts = BLE_CONNECT_MAX_ATTEMPTS;
+      const attemptErrors = [];
       let lastErr = null;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         if (onAttempt) onAttempt(attempt, maxAttempts);
@@ -2355,21 +2379,34 @@
           if (onStatus) onStatus(`再接続試行中 (${attempt}/${maxAttempts})...`);
           await sleepMs(delayMs);
         }
+        let attemptStage = "connect";
+        const attemptT0 = performance.now();
         try {
-          if (onStage) onStage("connect");
+          if (onStage) onStage(attemptStage);
           const server = await device.gatt.connect();
           await sleepMs(BLE_STABILIZE_CONNECT_MS);
+          if (!device.gatt.connected) {
+            const discErr = new Error("GATT disconnected during stabilization wait");
+            discErr.name = "NetworkError";
+            throw discErr;
+          }
 
-          if (onStage) onStage("getService");
+          attemptStage = "getService";
+          if (onStage) onStage(attemptStage);
           const service = await server.getPrimaryService(BLE_CONFIG.SVC_UUID);
 
-          if (onStage) onStage("getCharacteristic");
+          attemptStage = "getCharacteristic";
+          if (onStage) onStage(attemptStage);
           const notifyChr = await service.getCharacteristic(BLE_CONFIG.NOTIFY_CHR_UUID);
           const writeChr = await service.getCharacteristic(BLE_CONFIG.WRITE_CHR_UUID);
 
-          return { device, server, notifyChr, writeChr, attempts: attempt, maxAttempts };
+          return { device, server, notifyChr, writeChr, attempts: attempt, maxAttempts, attemptErrors };
         } catch (err) {
           lastErr = err;
+          const elapsedMs = performance.now() - attemptT0;
+          const entry = formatAttemptErrorEntry(attempt, attemptStage, err, elapsedMs);
+          attemptErrors.push(entry);
+          if (onAttemptError) onAttemptError(entry);
           try {
             if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
           } catch (_) {}
@@ -2418,6 +2455,7 @@
       let currentStage = "requestDevice";
       let attemptNum = 0;
       let maxAttempts = BLE_CONNECT_MAX_ATTEMPTS;
+      const attemptErrors = [];
 
       try {
         setBadge("接続中...", "busy");
@@ -2425,7 +2463,8 @@
         const conn = await connectBleAndGetChars({
           onStage: (s) => { currentStage = s; },
           onAttempt: (a, m) => { attemptNum = a; maxAttempts = m; },
-          onStatus: (msg) => setMsg(msg)
+          onStatus: (msg) => setMsg(msg),
+          onAttemptError: (entry) => { attemptErrors.push(entry); }
         });
         device = conn.device;
         attemptNum = conn.attempts;
@@ -2441,7 +2480,7 @@
         if (!authCheck.ok) {
           setBadge("認証失敗", "err");
           setMsg(authCheck.msg, "err");
-          el("transferStatsNote").textContent = `[AUTH] ${authCheck.msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
+          el("transferStatsNote").textContent = `[AUTH] ${authCheck.msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
           return;
         }
 
@@ -2457,7 +2496,7 @@
           const msg = describeAuthError([stAuthErr], false);
           setBadge("認証エラー", "err");
           setMsg(msg, "err");
-          el("transferStatsNote").textContent = `[STATUS] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
+          el("transferStatsNote").textContent = `[STATUS] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
           return;
         }
         el("statusLogPre").textContent = stRes.lines.length > 0 ? redactStatusText(stRes.lines.join("\n")) : "(空応答)";
@@ -2473,7 +2512,7 @@
           const msg = describeAuthError([pvAuthErr], false);
           setBadge("認証エラー", "err");
           setMsg(msg, "err");
-          el("transferStatsNote").textContent = `[STATUS_PREV] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
+          el("transferStatsNote").textContent = `[STATUS_PREV] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
           return;
         }
         const pvErr = pvRes.lines.find((l) => l.startsWith("ERR:"));
@@ -2500,30 +2539,32 @@
           const msg = describeAuthError([getAuthErr], false);
           setBadge("認証エラー", "err");
           setMsg(msg, "err");
-          el("transferStatsNote").textContent = `[GET] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
+          el("transferStatsNote").textContent = `[GET] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
           return;
         }
         const csvErr = getRes.lines.find((l) => l.startsWith("ERR:"));
         statsParts.push(`GET:${getRes.ok ? "OK" : "TO"}(${(getRes.totalBytes / 1024).toFixed(1)}KB,${getRes.elapsedS.toFixed(1)}s,bad=${getRes.badUtf8})`);
+        const failLogSuffix = formatFailLogSuffix(attemptErrors);
 
         if (csvErr || getRes.lines.length < 2) {
           setBadge("CSV なし", "warn");
           setMsg(`CSV を取得できませんでした（${csvErr || "データなし"}）。`, "warn");
-          el("transferStatsNote").textContent = statsParts.join(" / ");
+          el("transferStatsNote").textContent = `${statsParts.join(" / ")}${failLogSuffix}`;
         } else {
           const speedKbs = getRes.elapsedS > 0 ? (getRes.totalBytes / 1024) / getRes.elapsedS : 0;
           const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
           handleCsvLoaded(
             getRes.lines.join("\n"),
             `ble_sprint_${stamp}.csv`,
-            `${statsParts.join(" / ")} (${speedKbs.toFixed(2)} KB/s)`
+            `${statsParts.join(" / ")} (${speedKbs.toFixed(2)} KB/s)${failLogSuffix}`
           );
+          const retryNote = attemptErrors.length > 0 ? ` — 失敗履歴 ${attemptErrors.length} 件は診断ログに記録` : "";
           if (!getRes.ok || getRes.badUtf8 > 0 || warnings.length > 0) {
             setBadge("回収完了(注意)", "warn");
-            setMsg(`回収完了（注意: ${[...warnings, !getRes.ok ? "GET EOF未到達" : "", getRes.badUtf8 > 0 ? `bad_utf8=${getRes.badUtf8}` : ""].filter(Boolean).join(", ")}）`, "warn");
+            setMsg(`回収完了（注意: ${[...warnings, !getRes.ok ? "GET EOF未到達" : "", getRes.badUtf8 > 0 ? `bad_utf8=${getRes.badUtf8}` : ""].filter(Boolean).join(", ")} / 試行 ${attemptNum}/${maxAttempts}${retryNote}）`, "warn");
           } else {
             setBadge("回収完了", "ok");
-            setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s / 試行 ${attemptNum}/${maxAttempts})`, "ok");
+            setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s / 試行 ${attemptNum}/${maxAttempts}${retryNote})`, "ok");
           }
         }
       } catch (err) {
@@ -2532,7 +2573,7 @@
           setBadge("キャンセル", "");
           setMsg("BLE デバイス選択がキャンセルされました。");
         } else {
-          const detail = formatBleError(currentStage, err, attemptNum, maxAttempts);
+          const detail = formatBleError(currentStage, err, attemptNum, maxAttempts, attemptErrors);
           setBadge("エラー", "err");
           setMsg(detail, "err");
           el("transferStatsNote").textContent = detail;
@@ -2574,13 +2615,15 @@
       let currentStage = "requestDevice";
       let attemptNum = 0;
       let maxAttempts = BLE_CONNECT_MAX_ATTEMPTS;
+      const attemptErrors = [];
 
       try {
         setBadge("接続中...", "busy");
         const conn = await connectBleAndGetChars({
           onStage: (s) => { currentStage = s; },
           onAttempt: (a, m) => { attemptNum = a; maxAttempts = m; },
-          onStatus: (msg) => { recMsg.textContent = msg; }
+          onStatus: (msg) => { recMsg.textContent = msg; },
+          onAttemptError: (entry) => { attemptErrors.push(entry); }
         });
         device = conn.device;
         attemptNum = conn.attempts;
@@ -2596,7 +2639,7 @@
           setBadge("認証失敗", "err");
           recMsg.className = "msg err";
           recMsg.textContent = authCheck.msg;
-          el("transferStatsNote").textContent = `[AUTH] ${authCheck.msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
+          el("transferStatsNote").textContent = `[AUTH] ${authCheck.msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
           return;
         }
 
@@ -2606,21 +2649,25 @@
           "REC", "REC", BLE_CONFIG.REC_TIMEOUT_MS,
           (line) => { recMsg.textContent = `実機応答: ${line}`; }
         );
+        const failLogSuffix = formatFailLogSuffix(attemptErrors);
         const recAuthErr = res.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
         if (recAuthErr) {
           const msg = describeAuthError([recAuthErr], false);
           setBadge("認証エラー", "err");
           recMsg.className = "msg err";
           recMsg.textContent = msg;
-          el("transferStatsNote").textContent = `[REC] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）`;
+          el("transferStatsNote").textContent = `[REC] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${failLogSuffix}`;
         } else if (res.ok) {
           setBadge("REC 完了", "ok");
           recMsg.className = "msg ok";
-          recMsg.textContent = `手動記録完了（${res.lines.join(" → ")} / ${res.elapsedS.toFixed(1)}s / 試行 ${attemptNum}/${maxAttempts}）。回収はリセット後の「BLE 接続・一括回収」を推奨します。`;
+          const retryNote = attemptErrors.length > 0 ? ` — 失敗履歴 ${attemptErrors.length} 件は診断ログに記録` : "";
+          recMsg.textContent = `手動記録完了（${res.lines.join(" → ")} / ${res.elapsedS.toFixed(1)}s / 試行 ${attemptNum}/${maxAttempts}${retryNote}）。回収はリセット後の「BLE 接続・一括回収」を推奨します。`;
+          el("transferStatsNote").textContent = `CONN:${attemptNum}/${maxAttempts} / AUTH:OK / REC:OK(${res.elapsedS.toFixed(1)}s)${failLogSuffix}`;
         } else {
           setBadge("REC 注意", "warn");
           recMsg.className = "msg warn";
           recMsg.textContent = `ACK:REC_DONE をタイムアウト内に受信できませんでした（接続試行 ${attemptNum}/${maxAttempts}）。`;
+          el("transferStatsNote").textContent = `CONN:${attemptNum}/${maxAttempts} / AUTH:OK / REC:TO(${res.elapsedS.toFixed(1)}s)${failLogSuffix}`;
         }
       } catch (err) {
         const isCancel = currentStage === "requestDevice" && err && err.name === "NotFoundError";
@@ -2629,7 +2676,7 @@
           recMsg.className = "msg";
           recMsg.textContent = "BLE デバイス選択がキャンセルされました。";
         } else {
-          const detail = formatBleError(currentStage, err, attemptNum, maxAttempts);
+          const detail = formatBleError(currentStage, err, attemptNum, maxAttempts, attemptErrors);
           setBadge("エラー", "err");
           recMsg.className = "msg err";
           recMsg.textContent = detail;
