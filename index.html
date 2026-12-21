@@ -3201,6 +3201,7 @@
         lastAutoTitleSource = src;
         const base = src.replace(/\.csv$/i, "") || "sprint";
         el("saveRunTitle").value = base;
+        el("saveRunMemo").value = "";
         el("saveRunMsg").classList.add("hidden");
       }
       const fp = computeRunFingerprint(result.summary);
@@ -3432,6 +3433,17 @@
     function restoreLiveAnalysisView() {
       if (!currentResult) {
         clearHistoryViewingMode();
+        el("kpiSection").classList.add("hidden");
+        el("splitSection").classList.add("hidden");
+        el("chartsSection").classList.add("hidden");
+        el("exportSection").classList.add("hidden");
+        el("saveRunSection").classList.add("hidden");
+        el("imuDetails").classList.add("hidden");
+        el("sourceLabel").textContent = "";
+        el("qualityPills").innerHTML = "";
+        el("splitTbody").innerHTML = "";
+        el("dvdtLine").textContent = "";
+        el("splitMeta").textContent = "";
         return;
       }
       clearHistoryViewingMode();
@@ -3949,7 +3961,29 @@
       addRow("ピーク速度 (m/s)", (r) => r.kpi.peak_speed_mps, { digits: 3, unit: "", lowerIsBetter: false });
       addRow("ピーク速度 (km/h)", (r) => (r.kpi.peak_speed_mps !== null ? r.kpi.peak_speed_mps * 3.6 : null), { digits: 2, unit: "", lowerIsBetter: false });
       addRow("ピーク到達 (Start基準s)", (r) => (r.kpi.peak_speed_time_s !== null && r.kpi.start_time_s !== null ? r.kpi.peak_speed_time_s - r.kpi.start_time_s : null), { digits: 3, unit: " s", lowerIsBetter: true });
-      addRow("hAcc<=thresh 到達", (r) => r.kpi.hacc_ok_sec, { digits: 3, unit: " s", lowerIsBetter: true });
+      const haccThreshVals = runs.map((r) => Number((r.params && r.params.hacc_thresh) ?? DEFAULT_PARAMS.hacc_thresh));
+      const sameHaccThresh = haccThreshVals.every((v) => Number.isFinite(v) && Math.abs(v - haccThreshVals[0]) < 1e-6);
+      if (sameHaccThresh) {
+        addRow(`hAcc<=${haccThreshVals[0]}m 到達`, (r) => r.kpi.hacc_ok_sec, { digits: 3, unit: " s", lowerIsBetter: true });
+      } else {
+        const tr = document.createElement("tr");
+        const td0 = document.createElement("td");
+        td0.textContent = "hAcc<=thresh 到達（しきい値不一致）";
+        tr.appendChild(td0);
+        runs.forEach((run, idx) => {
+          const td = document.createElement("td");
+          const val = run.kpi.hacc_ok_sec;
+          const thr = haccThreshVals[idx];
+          const thrText = Number.isFinite(thr) ? ` (<=${thr}m)` : "";
+          if (val === null || val === undefined || !Number.isFinite(val)) {
+            td.textContent = `—${thrText}`;
+          } else {
+            td.textContent = `${val.toFixed(3)} s${thrText}`;
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
       addRow("最小 hAcc", (r) => r.kpi.min_hacc_m, { digits: 2, unit: " m", lowerIsBetter: true });
       addRow("計測時間", (r) => r.kpi.duration_s, { digits: 2, unit: " s", lowerIsBetter: true });
 
@@ -4097,6 +4131,21 @@
     function sanitizeImportedRun(item) {
       // Allowlist copy to guarantee no unexpected metadata persists
       const sl = item.series_lite;
+      const rk = item.kpi || {};
+      const numOrNull = (v) => {
+        if (v === null || v === undefined || v === "") return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      };
+      const cleanFixCounts = {};
+      if (rk.fix_type_counts && typeof rk.fix_type_counts === "object" && !Array.isArray(rk.fix_type_counts)) {
+        for (const [fk, fv] of Object.entries(rk.fix_type_counts)) {
+          if (/^-?\d+$/.test(String(fk)) && Number.isFinite(Number(fv))) {
+            cleanFixCounts[String(fk)] = Math.round(Number(fv));
+          }
+        }
+      }
+      const rdv = rk.dvdt && typeof rk.dvdt === "object" ? rk.dvdt : {};
       return sanitizeForJson({
         id: String(item.id).trim(),
         fingerprint: typeof item.fingerprint === "string" ? item.fingerprint : "",
@@ -4112,7 +4161,38 @@
           start_mode: item.params.start_mode === "csv" ? "csv" : "speed",
           comp_alpha: Number(item.params.comp_alpha) || DEFAULT_PARAMS.comp_alpha
         },
-        kpi: { ...item.kpi },
+        kpi: {
+          schema_version: typeof rk.schema_version === "string" ? rk.schema_version : SCHEMA_VERSION,
+          dist_start_m: numOrNull(rk.dist_start_m),
+          dist_t0_m: numOrNull(rk.dist_t0_m),
+          traj_len_m: numOrNull(rk.traj_len_m),
+          peak_speed_mps: numOrNull(rk.peak_speed_mps),
+          peak_speed_time_s: numOrNull(rk.peak_speed_time_s),
+          peak_speed_hacc_m: numOrNull(rk.peak_speed_hacc_m),
+          min_hacc_m: numOrNull(rk.min_hacc_m),
+          max_hacc_m: numOrNull(rk.max_hacc_m),
+          hacc_ok_sec: numOrNull(rk.hacc_ok_sec),
+          hacc_trusted_rows: numOrNull(rk.hacc_trusted_rows),
+          duration_s: numOrNull(rk.duration_s),
+          row_count: numOrNull(rk.row_count),
+          dt_mean_ms: numOrNull(rk.dt_mean_ms),
+          dt_spike_count: numOrNull(rk.dt_spike_count),
+          siv_min: numOrNull(rk.siv_min),
+          siv_max: numOrNull(rk.siv_max),
+          fix_type_counts: cleanFixCounts,
+          gnss_median_interval_s: numOrNull(rk.gnss_median_interval_s),
+          start_time_s: numOrNull(rk.start_time_s),
+          start_offset_m: numOrNull(rk.start_offset_m),
+          start_found: Boolean(rk.start_found),
+          dvdt: {
+            max: numOrNull(rdv.max),
+            max_time_s: numOrNull(rdv.max_time_s),
+            min: numOrNull(rdv.min),
+            min_time_s: numOrNull(rdv.min_time_s),
+            abs_max: numOrNull(rdv.abs_max),
+            abs_max_time_s: numOrNull(rdv.abs_max_time_s)
+          }
+        },
         splits: item.splits.map((sp) => ({
           start_m: Number(sp.start_m),
           end_m: Number(sp.end_m),
