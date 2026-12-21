@@ -780,6 +780,21 @@
         <div id="backupMsg" class="msg hidden"></div>
         <div class="privacy-note">バックアップ JSON には生座標（<code>lat</code> / <code>lon</code> 等）および BLE PIN を一切含めません。読み込み時も禁止キーを検査して拒否します。</div>
       </section>
+
+      <!-- スプレッドシート出力 -->
+      <section class="card">
+        <h2>スプレッドシート出力（サマリ・スプリット）</h2>
+        <div class="backup-row" style="margin-bottom:8px;">
+          <button id="exportSummaryCsvBtn" class="btn-primary btn-sm" type="button">サマリ CSV 保存</button>
+          <button id="copySummaryTsvBtn" class="btn-secondary btn-sm" type="button">サマリ TSV コピー</button>
+        </div>
+        <div class="backup-row">
+          <button id="exportSplitsCsvBtn" class="btn-primary btn-sm" type="button">スプリット CSV 保存</button>
+          <button id="copySplitsTsvBtn" class="btn-secondary btn-sm" type="button">スプリット TSV コピー</button>
+        </div>
+        <div id="sheetExportMsg" class="msg hidden"></div>
+        <div class="privacy-note">UTF-8 BOM 付き CSV / タブ区切り TSV（数式注入対策済み・生座標と BLE PIN なし）。<code>id</code> / <code>run_id</code> 列付きのため、スプレッドシート側の取り込みマクロで重複をスキップして追記できます。</div>
+      </section>
     </div>
   </main>
 
@@ -1950,6 +1965,7 @@
     let currentParsed = null;
     let currentSourceName = "";
     let currentResult = null;
+    let currentRunIdFromDevice = null;
     let bleSessionBusy = false;
 
     const el = (id) => document.getElementById(id);
@@ -2075,14 +2091,16 @@
       updateUiWithResult(result);
     }
 
-    function handleCsvLoaded(csvText, sourceName, extraStatsText = "") {
+    function handleCsvLoaded(csvText, sourceName, extraStatsText = "", deviceRunId = null) {
       const parsed = parseCsvText(csvText);
       if (typeof clearHistoryViewingMode === "function") clearHistoryViewingMode();
       currentParsed = parsed;
       currentSourceName = sourceName;
+      currentRunIdFromDevice = deviceRunId || null;
       recomputeCurrent();
       if (extraStatsText) {
-        el("transferStatsNote").textContent = `${extraStatsText} / CSV 有効 ${parsed.rowCount} 行・列数異常 ${parsed.badCols} 行`;
+        const ridNote = currentRunIdFromDevice ? ` / run_id=${currentRunIdFromDevice}` : "";
+        el("transferStatsNote").textContent = `${extraStatsText}${ridNote} / CSV 有効 ${parsed.rowCount} 行・列数異常 ${parsed.badCols} 行`;
       } else {
         el("transferStatsNote").textContent = `CSV 読込: ${sourceName} / 有効 ${parsed.rowCount} 行・列数異常 ${parsed.badCols} 行`;
       }
@@ -2097,6 +2115,39 @@
     const BLE_STABILIZE_CONNECT_MS = 550;
     const BLE_STABILIZE_NOTIFY_MS = 250;
     const BLE_CMD_GAP_MS = 100;
+    const BLE_LIST_TIMEOUT_MS = 4000;
+
+    function parseRunsListResponse(lines) {
+      if (!Array.isArray(lines) || lines.length === 0) {
+        return { supported: false, meta: null, runs: [] };
+      }
+      const headerLine = lines.find((l) => String(l).startsWith("# RUNS "));
+      if (!headerLine) {
+        return { supported: false, meta: null, runs: [] };
+      }
+      const getNum = (key) => {
+        const m = headerLine.match(new RegExp(`\\b${key}=(\\d+)\\b`));
+        return m ? Number(m[1]) : null;
+      };
+      const meta = {
+        count: getNum("count"),
+        max: getNum("max"),
+        free_bytes: getNum("free_bytes"),
+        total_bytes: getNum("total_bytes")
+      };
+      const runs = [];
+      for (const raw of lines) {
+        const line = String(raw || "").trim();
+        if (!line || line.startsWith("#")) continue;
+        const parts = line.split(",");
+        if (parts.length < 2) continue;
+        const runId = parts[0].trim();
+        const sizeBytes = Number(parts[1]);
+        if (!/^[A-Za-z0-9_-]{1,31}$/.test(runId)) continue;
+        runs.push({ runId, sizeBytes: Number.isFinite(sizeBytes) ? sizeBytes : 0 });
+      }
+      return { supported: true, meta, runs };
+    }
 
     function sleepMs(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms));
@@ -2500,7 +2551,9 @@
           return;
         }
         el("statusLogPre").textContent = stRes.lines.length > 0 ? redactStatusText(stRes.lines.join("\n")) : "(空応答)";
+        const detectedDeviceRunId = parseRunIdFromStatusLines(stRes.lines);
         statsParts.push(`STATUS:${stRes.ok ? "OK" : "TO"}(${stRes.totalBytes}B,bad=${stRes.badUtf8})`);
+        if (detectedDeviceRunId) statsParts.push(`RUN:${detectedDeviceRunId}`);
         if (!stRes.ok) warnings.push("STATUS がタイムアウト");
 
         // 2. STATUS_PREV (warning only on missing/error, never abort GET)
@@ -2527,44 +2580,187 @@
         }
         statsParts.push(`PREV:${pvErr || (pvRes.ok ? "OK" : "TO")}(${pvRes.totalBytes}B,bad=${pvRes.badUtf8})`);
 
-        // 3. GET (/sprint_log.csv)
+        // 3. LIST (new multi-run firmware; falls back cleanly to single GET on legacy firmware)
         await sleepMs(BLE_CMD_GAP_MS);
-        setMsg("GET（/sprint_log.csv）を受信中...");
-        const getRes = await session.sendCommand(
-          "GET", "GET", BLE_CONFIG.GET_TIMEOUT_MS,
-          (info) => setMsg(`GET 受信中: ${info}`)
-        );
-        const getAuthErr = getRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
-        if (getAuthErr) {
-          const msg = describeAuthError([getAuthErr], false);
+        setMsg("LIST（実機内ラン一覧）を確認中...");
+        const listRes = await session.sendCommand("LIST", "LIST", BLE_LIST_TIMEOUT_MS);
+        const listAuthErr = listRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+        if (listAuthErr) {
+          const msg = describeAuthError([listAuthErr], false);
           setBadge("認証エラー", "err");
           setMsg(msg, "err");
-          el("transferStatsNote").textContent = `[GET] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
+          el("transferStatsNote").textContent = `[LIST] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${formatFailLogSuffix(attemptErrors)}`;
           return;
         }
-        const csvErr = getRes.lines.find((l) => l.startsWith("ERR:"));
-        statsParts.push(`GET:${getRes.ok ? "OK" : "TO"}(${(getRes.totalBytes / 1024).toFixed(1)}KB,${getRes.elapsedS.toFixed(1)}s,bad=${getRes.badUtf8})`);
+        const listInfo = listRes.ok ? parseRunsListResponse(listRes.lines) : { supported: false, meta: null, runs: [] };
         const failLogSuffix = formatFailLogSuffix(attemptErrors);
 
-        if (csvErr || getRes.lines.length < 2) {
-          setBadge("CSV なし", "warn");
-          setMsg(`CSV を取得できませんでした（${csvErr || "データなし"}）。`, "warn");
-          el("transferStatsNote").textContent = `${statsParts.join(" / ")}${failLogSuffix}`;
-        } else {
-          const speedKbs = getRes.elapsedS > 0 ? (getRes.totalBytes / 1024) / getRes.elapsedS : 0;
-          const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-          handleCsvLoaded(
-            getRes.lines.join("\n"),
-            `ble_sprint_${stamp}.csv`,
-            `${statsParts.join(" / ")} (${speedKbs.toFixed(2)} KB/s)${failLogSuffix}`
-          );
-          const retryNote = attemptErrors.length > 0 ? ` — 失敗履歴 ${attemptErrors.length} 件は診断ログに記録` : "";
-          if (!getRes.ok || getRes.badUtf8 > 0 || warnings.length > 0) {
-            setBadge("回収完了(注意)", "warn");
-            setMsg(`回収完了（注意: ${[...warnings, !getRes.ok ? "GET EOF未到達" : "", getRes.badUtf8 > 0 ? `bad_utf8=${getRes.badUtf8}` : ""].filter(Boolean).join(", ")} / 試行 ${attemptNum}/${maxAttempts}${retryNote}）`, "warn");
+        if (listInfo.supported) {
+          const allRuns = listInfo.runs;
+          const freeKbStr = listInfo.meta && listInfo.meta.free_bytes !== null
+            ? `${(listInfo.meta.free_bytes / 1024).toFixed(0)}KB free`
+            : "";
+          if (allRuns.length === 0) {
+            statsParts.push(`LIST:0/${(listInfo.meta && listInfo.meta.max) || 6}${freeKbStr ? `(${freeKbStr})` : ""}`);
+            setBadge("CSV なし", "warn");
+            setMsg("実機内に保存された走行データはありません。", "warn");
+            el("transferStatsNote").textContent = `${statsParts.join(" / ")}${failLogSuffix}`;
+            return;
+          }
+
+          const pendingRuns = allRuns.filter((r) => {
+            if (r.runId === "legacy") return true;
+            return !historyRuns.some((h) => h.id === `dev_${r.runId}`);
+          });
+          const skippedAlready = allRuns.length - pendingRuns.length;
+          statsParts.push(`LIST:${allRuns.length}(未回収=${pendingRuns.length},既保存=${skippedAlready}${freeKbStr ? `,${freeKbStr}` : ""})`);
+
+          if (pendingRuns.length === 0) {
+            const retryNote = attemptErrors.length > 0 ? ` — 失敗履歴 ${attemptErrors.length} 件は診断ログに記録` : "";
+            setBadge("最新(保存済)", "ok");
+            setMsg(`未回収データはありません（実機内 ${allRuns.length} 本すべて保存済み / 試行 ${attemptNum}/${maxAttempts}${retryNote}）。`, "ok");
+            el("transferStatsNote").textContent = `${statsParts.join(" / ")}${failLogSuffix}`;
+            return;
+          }
+
+          await ensureStoragePersistRequested();
+          let fetchedCount = 0;
+          let autoSavedCount = 0;
+          let totalGetBytes = 0;
+          let totalGetElapsed = 0;
+          let badUtf8Total = 0;
+          let lastLoaded = null;
+
+          for (let i = 0; i < pendingRuns.length; i++) {
+            const item = pendingRuns[i];
+            const cmd = `GET:${item.runId}`;
+            await sleepMs(BLE_CMD_GAP_MS);
+            setMsg(`GET (${i + 1}/${pendingRuns.length}) ${item.runId} を受信中...`);
+            const getRes = await session.sendCommand(
+              cmd, cmd, BLE_CONFIG.GET_TIMEOUT_MS,
+              (info) => setMsg(`GET (${i + 1}/${pendingRuns.length}) ${item.runId}: ${info}`)
+            );
+            const getAuthErr = getRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+            if (getAuthErr) {
+              const msg = describeAuthError([getAuthErr], false);
+              setBadge("認証エラー", "err");
+              setMsg(msg, "err");
+              el("transferStatsNote").textContent = `[${cmd}] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${failLogSuffix}`;
+              return;
+            }
+            const csvErr = getRes.lines.find((l) => l.startsWith("ERR:"));
+            totalGetBytes += getRes.totalBytes;
+            totalGetElapsed += getRes.elapsedS;
+            badUtf8Total += getRes.badUtf8;
+
+            if (!getRes.ok) warnings.push(`${item.runId} EOF未到達`);
+            if (getRes.badUtf8 > 0) warnings.push(`${item.runId} bad_utf8=${getRes.badUtf8}`);
+            if (csvErr || getRes.lines.length < 2) {
+              warnings.push(`${item.runId}: ${csvErr || "データなし"}`);
+              statsParts.push(`GET[${item.runId}]:ERR(${csvErr || "empty"})`);
+              continue;
+            }
+
+            const csvText = getRes.lines.join("\n");
+            fetchedCount++;
+            statsParts.push(`GET[${item.runId}]:OK(${(getRes.totalBytes / 1024).toFixed(1)}KB,${getRes.elapsedS.toFixed(1)}s)`);
+
+            if (item.runId === "legacy") {
+              lastLoaded = { csvText, sourceName: `ble_sprint_legacy_${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.csv`, deviceRunId: null };
+            } else {
+              try {
+                const parsedRun = parseCsvText(csvText);
+                const paramsRun = readParamsFromUi();
+                const analyzedRun = analyzeSprint(parsedRun.data, paramsRun, `ble_${item.runId}.csv`);
+                const detId = `dev_${item.runId}`;
+                const existing = findExistingDuplicateRun(historyRuns, analyzedRun.summary, detId);
+                if (!existing) {
+                  const rec = buildHistoryRecord(analyzedRun, parsedRun.data.fix_type, {
+                    id: detId,
+                    title: item.runId,
+                    tag: "練習",
+                    memo: ""
+                  });
+                  await dbPutRun(rec);
+                  historyRuns.unshift(rec);
+                  autoSavedCount++;
+                }
+              } catch (saveErr) {
+                warnings.push(`${item.runId} 自動保存失敗: ${saveErr.message || saveErr}`);
+              }
+              lastLoaded = { csvText, sourceName: `ble_${item.runId}.csv`, deviceRunId: item.runId };
+            }
+          }
+
+          updateHistoryTabCount();
+          if (!el("historyView").classList.contains("hidden")) {
+            renderHistoryList();
+            renderComparePanel();
+          }
+
+          const speedKbs = totalGetElapsed > 0 ? (totalGetBytes / 1024) / totalGetElapsed : 0;
+          if (!lastLoaded) {
+            setBadge("回収エラー", "warn");
+            setMsg(`未回収データを取得できませんでした（${warnings.join(", ") || "不明"}）。`, "warn");
+            el("transferStatsNote").textContent = `${statsParts.join(" / ")}${failLogSuffix}`;
           } else {
-            setBadge("回収完了", "ok");
-            setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s / 試行 ${attemptNum}/${maxAttempts}${retryNote})`, "ok");
+            handleCsvLoaded(
+              lastLoaded.csvText,
+              lastLoaded.sourceName,
+              `${statsParts.join(" / ")} (${speedKbs.toFixed(2)} KB/s)${failLogSuffix}`,
+              lastLoaded.deviceRunId
+            );
+            const retryNote = attemptErrors.length > 0 ? ` — 失敗履歴 ${attemptErrors.length} 件は診断ログに記録` : "";
+            const autoSaveNote = autoSavedCount > 0 ? ` / 自動保存 ${autoSavedCount} 本` : "";
+            if (warnings.length > 0 || badUtf8Total > 0) {
+              setBadge("回収完了(注意)", "warn");
+              setMsg(`回収完了: ${fetchedCount} 本${autoSaveNote}（既保存 ${skippedAlready} 本スキップ / 注意: ${warnings.join(", ")} / 試行 ${attemptNum}/${maxAttempts}${retryNote}）`, "warn");
+            } else {
+              setBadge("回収完了", "ok");
+              setMsg(`回収完了: ${fetchedCount} 本${autoSaveNote}（既保存 ${skippedAlready} 本スキップ / ${(totalGetBytes / 1024).toFixed(1)} KB / ${totalGetElapsed.toFixed(2)} s / ${speedKbs.toFixed(2)} KB/s / 試行 ${attemptNum}/${maxAttempts}${retryNote}）`, "ok");
+            }
+          }
+        } else {
+          // Legacy single-run firmware fallback (LIST unsupported / timed out)
+          statsParts.push("LIST:LEGACY");
+          await sleepMs(BLE_CMD_GAP_MS);
+          setMsg("GET（/sprint_log.csv）を受信中...");
+          const getRes = await session.sendCommand(
+            "GET", "GET", BLE_CONFIG.GET_TIMEOUT_MS,
+            (info) => setMsg(`GET 受信中: ${info}`)
+          );
+          const getAuthErr = getRes.lines.find((l) => l === "ERR:AUTH_REQUIRED" || l === "ERR:AUTH_LOCKED" || l === "ERR:AUTH_FAIL");
+          if (getAuthErr) {
+            const msg = describeAuthError([getAuthErr], false);
+            setBadge("認証エラー", "err");
+            setMsg(msg, "err");
+            el("transferStatsNote").textContent = `[GET] ${msg}（接続試行 ${attemptNum}/${maxAttempts}）${failLogSuffix}`;
+            return;
+          }
+          const csvErr = getRes.lines.find((l) => l.startsWith("ERR:"));
+          statsParts.push(`GET:${getRes.ok ? "OK" : "TO"}(${(getRes.totalBytes / 1024).toFixed(1)}KB,${getRes.elapsedS.toFixed(1)}s,bad=${getRes.badUtf8})`);
+
+          if (csvErr || getRes.lines.length < 2) {
+            setBadge("CSV なし", "warn");
+            setMsg(`CSV を取得できませんでした（${csvErr || "データなし"}）。`, "warn");
+            el("transferStatsNote").textContent = `${statsParts.join(" / ")}${failLogSuffix}`;
+          } else {
+            const speedKbs = getRes.elapsedS > 0 ? (getRes.totalBytes / 1024) / getRes.elapsedS : 0;
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+            handleCsvLoaded(
+              getRes.lines.join("\n"),
+              `ble_sprint_${stamp}.csv`,
+              `${statsParts.join(" / ")} (${speedKbs.toFixed(2)} KB/s)${failLogSuffix}`,
+              detectedDeviceRunId
+            );
+            const retryNote = attemptErrors.length > 0 ? ` — 失敗履歴 ${attemptErrors.length} 件は診断ログに記録` : "";
+            if (!getRes.ok || getRes.badUtf8 > 0 || warnings.length > 0) {
+              setBadge("回収完了(注意)", "warn");
+              setMsg(`回収完了（注意: ${[...warnings, !getRes.ok ? "GET EOF未到達" : "", getRes.badUtf8 > 0 ? `bad_utf8=${getRes.badUtf8}` : ""].filter(Boolean).join(", ")} / 試行 ${attemptNum}/${maxAttempts}${retryNote}）`, "warn");
+            } else {
+              setBadge("回収完了", "ok");
+              setMsg(`1 セッション回収完了: ${(getRes.totalBytes / 1024).toFixed(1)} KB / ${getRes.elapsedS.toFixed(2)} s (${speedKbs.toFixed(2)} KB/s / 試行 ${attemptNum}/${maxAttempts}${retryNote})`, "ok");
+            }
           }
         }
       } catch (err) {
@@ -2981,22 +3177,137 @@
       updatePersistStatusUi();
     }
 
+    function parseRunIdFromStatusLines(lines) {
+      if (!Array.isArray(lines)) return null;
+      for (const line of lines) {
+        const m = String(line || "").match(/\brun_id=([A-Za-z0-9_-]{3,40})\b/);
+        if (m && m[1] && m[1].toLowerCase() !== "none") {
+          return m[1];
+        }
+      }
+      return null;
+    }
+
+    function fnv1aHex16(str) {
+      let h1 = 0x811c9dc5 >>> 0;
+      let h2 = 0x01000193 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 ^= (c + (i & 0xff));
+        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+      }
+      return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+    }
+
+    async function sha256Hex16(str) {
+      try {
+        if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.digest === "function") {
+          const bytes = new TextEncoder().encode(str);
+          const buf = await crypto.subtle.digest("SHA-256", bytes);
+          const arr = new Uint8Array(buf);
+          let hex = "";
+          for (let i = 0; i < 8; i++) hex += arr[i].toString(16).padStart(2, "0");
+          return hex;
+        }
+      } catch (_) {}
+      return fnv1aHex16(str);
+    }
+
+    function buildWaveformIdentityString(data) {
+      // Strictly excludes lat_deg / lon_deg and analysis params
+      if (!data || !data.time_s || data.time_s.length === 0) return "";
+      const n = data.time_s.length;
+      const fmt = (v, d = 4) => (Number.isFinite(v) ? v.toFixed(d) : "");
+      const sumArr = (a) => {
+        if (!a) return 0;
+        let s = 0;
+        for (let i = 0; i < a.length; i++) s += a[i];
+        return s;
+      };
+      const idxs = [0, Math.floor(n * 0.25), Math.floor(n * 0.5), Math.floor(n * 0.75), n - 1];
+      const parts = [
+        "wf_v1",
+        n,
+        fmt(data.time_s[0], 3),
+        fmt(data.time_s[n - 1], 3),
+        fmt(data.distance_m ? data.distance_m[n - 1] : 0, 3),
+        fmt(data.gnss_speed_mps ? arrayMax(data.gnss_speed_mps) : 0, 3),
+        fmt(sumArr(data.gnss_speed_mps), 2),
+        fmt(data.accel_mps2 ? arrayMax(data.accel_mps2) : 0, 3),
+        fmt(data.accel_mps2 ? arrayMin(data.accel_mps2) : 0, 3),
+        fmt(sumArr(data.accel_mps2), 2)
+      ];
+      for (const i of idxs) {
+        parts.push(
+          fmt(data.gnss_speed_mps ? data.gnss_speed_mps[i] : 0, 3),
+          fmt(data.ax_g ? data.ax_g[i] : 0, 4),
+          fmt(data.ay_g ? data.ay_g[i] : 0, 4),
+          fmt(data.az_g ? data.az_g[i] : 0, 4),
+          fmt(data.gx_dps ? data.gx_dps[i] : 0, 2),
+          fmt(data.gy_dps ? data.gy_dps[i] : 0, 2),
+          fmt(data.gz_dps ? data.gz_dps[i] : 0, 2),
+          fmt(data.hacc_m ? data.hacc_m[i] : -1, 2)
+        );
+      }
+      return parts.join("|");
+    }
+
+    async function computeDeterministicRunId(parsedData, deviceRunId = null) {
+      if (deviceRunId && /^[A-Za-z0-9_-]{3,40}$/.test(deviceRunId) && deviceRunId.toLowerCase() !== "none") {
+        return `dev_${deviceRunId}`;
+      }
+      const wf = buildWaveformIdentityString(parsedData);
+      if (!wf) return generateRunId();
+      const hex = await sha256Hex16(wf);
+      return `csv_${hex}`;
+    }
+
     function computeRunFingerprint(summary) {
-      const q = summary.quality;
-      const p = summary.params;
-      const dc = summary.distance_comparison;
+      // Data-only fingerprint (excludes source_file and analysis params so same run merges cleanly)
+      const q = summary.quality || {};
+      const dc = summary.distance_comparison || {};
+      const pk = q.peak_gnss_speed || {};
+      const hm = q.hacc_m || {};
       return [
-        summary.source_file || "",
-        q.row_count,
-        q.duration_s,
-        dc.from_start_trapezoidal_m,
-        q.peak_gnss_speed.speed_mps,
-        q.start_reference.start_time_s,
-        p.split_m,
-        p.hacc_thresh,
-        p.start_speed,
-        p.start_mode
+        "v3",
+        q.row_count ?? "",
+        q.duration_s ?? "",
+        dc.recomputed_trapezoidal_m ?? "",
+        pk.speed_mps ?? "",
+        pk.time_s ?? "",
+        hm.min ?? ""
       ].join("|");
+    }
+
+    function computeRecordFingerprint(run) {
+      const k = run && run.kpi ? run.kpi : {};
+      return [
+        "v3",
+        k.row_count ?? "",
+        k.duration_s ?? "",
+        k.dist_t0_m ?? "",
+        k.peak_speed_mps ?? "",
+        k.peak_speed_time_s ?? "",
+        k.min_hacc_m ?? ""
+      ].join("|");
+    }
+
+    function findExistingDuplicateRun(runs, summary, candidateId = "") {
+      if (candidateId) {
+        const byId = runs.find((r) => r.id === candidateId);
+        if (byId) return byId;
+      }
+      const isCandDev = typeof candidateId === "string" && candidateId.startsWith("dev_");
+      const fp = computeRunFingerprint(summary);
+      return runs.find((r) => {
+        // Two distinct device-assigned run_ids are guaranteed separate runs (even if static data)
+        if (isCandDev && typeof r.id === "string" && r.id.startsWith("dev_") && r.id !== candidateId) {
+          return false;
+        }
+        return r.fingerprint === fp || computeRecordFingerprint(r) === fp;
+      }) || null;
     }
 
     function findFirstReachHaccSec(summary, series) {
@@ -3067,7 +3378,7 @@
       const memo = String(meta.memo || "").trim();
 
       const record = sanitizeForJson({
-        id: generateRunId(),
+        id: (typeof meta.id === "string" && meta.id.trim()) ? meta.id.trim() : generateRunId(),
         fingerprint: computeRunFingerprint(s),
         saved_at: new Date().toISOString(),
         source_name: s.source_file || "",
@@ -3204,10 +3515,10 @@
         el("saveRunMemo").value = "";
         el("saveRunMsg").classList.add("hidden");
       }
-      const fp = computeRunFingerprint(result.summary);
-      const dup = historyRuns.some((r) => r.fingerprint === fp);
-      if (dup) {
-        showBannerMsg("saveRunMsg", "同じ条件のデータが既に履歴に保存されています（保存ボタンを押すと追加確認が出ます）。", "warn");
+      const candIdHint = currentRunIdFromDevice ? `dev_${currentRunIdFromDevice}` : "";
+      const dupRun = findExistingDuplicateRun(historyRuns, result.summary, candIdHint);
+      if (dupRun) {
+        showBannerMsg("saveRunMsg", `すでに同じ走行データが履歴「${dupRun.title}」として保存済みです（再保存すると 1 件にまとめて保護します）。`, "warn");
       }
     }
 
@@ -4227,17 +4538,20 @@
       btn.disabled = true;
       try {
         await ensureStoragePersistRequested();
-        const fp = computeRunFingerprint(currentResult.summary);
-        const dupCount = historyRuns.filter((r) => r.fingerprint === fp).length;
-        if (dupCount > 0) {
-          const ok = window.confirm(`同じデータと推定される記録がすでに ${dupCount} 件履歴にあります。別の記録として追加保存しますか？`);
-          if (!ok) {
-            showBannerMsg("saveRunMsg", "二重保存をキャンセルしました。", "warn");
-            return;
-          }
+        const rawData = currentParsed && currentParsed.data ? currentParsed.data : null;
+        const detId = await computeDeterministicRunId(rawData, currentRunIdFromDevice);
+        const existing = findExistingDuplicateRun(historyRuns, currentResult.summary, detId);
+        if (existing) {
+          showBannerMsg(
+            "saveRunMsg",
+            `すでに同じ走行データが履歴「${existing.title}」(ID: ${existing.id}) として保存済みのため、最初の 1 件を残してまとめました（重複作成なし。タイトルやメモの変更は「履歴・比較」の編集から行えます）。`,
+            "ok"
+          );
+          return;
         }
-        const rawFix = currentParsed && currentParsed.data ? currentParsed.data.fix_type : null;
+        const rawFix = rawData ? rawData.fix_type : null;
         const record = buildHistoryRecord(currentResult, rawFix, {
+          id: detId,
           title: el("saveRunTitle").value,
           tag: el("saveRunTag").value,
           memo: el("saveRunMemo").value
@@ -4245,7 +4559,7 @@
         await dbPutRun(record);
         historyRuns.unshift(record);
         updateHistoryTabCount();
-        showBannerMsg("saveRunMsg", `「${record.title}」を端末内（IndexedDB）に保存しました（生座標・PIN なし）。`, "ok");
+        showBannerMsg("saveRunMsg", `「${record.title}」を端末内（IndexedDB）に保存しました（ID: ${record.id} / 生座標・PIN なし）。`, "ok");
       } catch (err) {
         showBannerMsg("saveRunMsg", `保存エラー: ${err.message || err}`, "err");
       } finally {
@@ -4332,6 +4646,203 @@
       }
     }
 
+    const SHEET_SUMMARY_HEADERS = [
+      "id", "saved_at", "date", "title", "tag", "memo", "source_name",
+      "split_m", "hacc_thresh_m", "start_mode", "start_speed_mps",
+      "dist_start_m", "dist_t0_m", "traj_len_m",
+      "peak_speed_mps", "peak_speed_kmh", "peak_time_from_start_s",
+      "start_time_s", "start_offset_m", "duration_s", "row_count",
+      "hacc_min_m", "hacc_reach_s", "siv_min", "siv_max",
+      "dvdt_max_mps2", "dvdt_min_mps2", "dvdt_abs_max_mps2",
+      "t_10m_s", "t_20m_s", "t_30m_s", "t_40m_s", "t_50m_s",
+      "t_60m_s", "t_70m_s", "t_80m_s", "t_90m_s", "t_100m_s"
+    ];
+
+    const SHEET_SPLIT_HEADERS = [
+      "run_id", "saved_at", "date", "title", "tag", "split_m",
+      "start_m", "end_m", "interval_label", "is_partial",
+      "elapsed_from_start_s", "abs_time_s", "segment_time_s",
+      "avg_speed_mps", "avg_speed_kmh", "max_gnss_speed_mps", "mean_hacc_m"
+    ];
+
+    function formatRunLocalDate(isoStr) {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return "";
+      return formatLocalDateYmd(d);
+    }
+
+    function neutralizeFormulaText(text) {
+      const s = String(text ?? "");
+      if (!s) return "";
+      return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    }
+
+    function formatCsvCell(val) {
+      if (val === null || val === undefined || val === "") return "";
+      if (typeof val === "number") return Number.isFinite(val) ? String(val) : "";
+      const safe = neutralizeFormulaText(val);
+      return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    }
+
+    function formatTsvCell(val) {
+      if (val === null || val === undefined || val === "") return "";
+      if (typeof val === "number") return Number.isFinite(val) ? String(val) : "";
+      const flat = String(val).replace(/[\t\r\n]+/g, " ");
+      return neutralizeFormulaText(flat);
+    }
+
+    function getSortedRunsChronological(runs) {
+      return [...runs].sort((a, b) => String(a.saved_at || "").localeCompare(String(b.saved_at || "")));
+    }
+
+    function buildSummarySheetRows(runs) {
+      const sorted = getSortedRunsChronological(runs);
+      const rows = sorted.map((run) => {
+        const k = run.kpi || {};
+        const p = run.params || {};
+        const dv = k.dvdt || {};
+        const peakMps = Number.isFinite(Number(k.peak_speed_mps)) ? Number(k.peak_speed_mps) : null;
+        const peakTimeFromStart = (
+          k.peak_speed_time_s !== null && k.peak_speed_time_s !== undefined &&
+          k.start_time_s !== null && k.start_time_s !== undefined &&
+          Number.isFinite(Number(k.peak_speed_time_s)) && Number.isFinite(Number(k.start_time_s))
+        ) ? roundOrNone(Number(k.peak_speed_time_s) - Number(k.start_time_s), 3) : null;
+
+        const milestoneVals = [];
+        for (let d = 10; d <= 100; d += 10) {
+          const t = interpReachTimeFromRun(run, d);
+          milestoneVals.push(t !== null && Number.isFinite(t) ? roundOrNone(t, 3) : "");
+        }
+
+        return [
+          run.id || "",
+          run.saved_at || "",
+          formatRunLocalDate(run.saved_at),
+          run.title || "",
+          run.tag || "",
+          run.memo || "",
+          run.source_name || "",
+          p.split_m ?? "",
+          p.hacc_thresh ?? "",
+          p.start_mode || "",
+          p.start_speed ?? "",
+          k.dist_start_m ?? "",
+          k.dist_t0_m ?? "",
+          k.traj_len_m ?? "",
+          peakMps ?? "",
+          peakMps !== null ? roundOrNone(peakMps * 3.6, 2) : "",
+          peakTimeFromStart ?? "",
+          k.start_time_s ?? "",
+          k.start_offset_m ?? "",
+          k.duration_s ?? "",
+          k.row_count ?? "",
+          k.min_hacc_m ?? "",
+          k.hacc_ok_sec ?? "",
+          k.siv_min ?? "",
+          k.siv_max ?? "",
+          dv.max ?? "",
+          dv.min ?? "",
+          dv.abs_max ?? "",
+          ...milestoneVals
+        ];
+      });
+      const headerCheck = {};
+      for (const h of SHEET_SUMMARY_HEADERS) headerCheck[h] = 1;
+      assertNoForbiddenKeys(headerCheck);
+      assertNoActivePinInValue(rows);
+      return { headers: SHEET_SUMMARY_HEADERS, rows };
+    }
+
+    function buildSplitSheetRows(runs) {
+      const sorted = getSortedRunsChronological(runs);
+      const rows = [];
+      for (const run of sorted) {
+        const p = run.params || {};
+        const dateStr = formatRunLocalDate(run.saved_at);
+        const splits = Array.isArray(run.splits) ? run.splits : [];
+        for (const sp of splits) {
+          const sm = Number(sp.start_m);
+          const em = Number(sp.end_m);
+          const avgMps = Number.isFinite(Number(sp.avg_speed_mps)) ? Number(sp.avg_speed_mps) : null;
+          const label = Number.isFinite(sm) && Number.isFinite(em)
+            ? `${sm.toFixed(sp.is_partial ? 1 : 0)}–${em.toFixed(sp.is_partial ? 3 : 0)}m`
+            : "";
+          rows.push([
+            run.id || "",
+            run.saved_at || "",
+            dateStr,
+            run.title || "",
+            run.tag || "",
+            p.split_m ?? "",
+            Number.isFinite(sm) ? sm : "",
+            Number.isFinite(em) ? em : "",
+            label,
+            sp.is_partial ? 1 : 0,
+            sp.elapsed_from_start_s ?? "",
+            sp.abs_time_s ?? "",
+            sp.segment_time_s ?? "",
+            avgMps ?? "",
+            avgMps !== null ? roundOrNone(avgMps * 3.6, 2) : "",
+            sp.max_gnss_speed_mps ?? "",
+            sp.mean_hacc_m ?? ""
+          ]);
+        }
+      }
+      const headerCheck = {};
+      for (const h of SHEET_SPLIT_HEADERS) headerCheck[h] = 1;
+      assertNoForbiddenKeys(headerCheck);
+      assertNoActivePinInValue(rows);
+      return { headers: SHEET_SPLIT_HEADERS, rows };
+    }
+
+    function serializeDelimited(headers, rows, format) {
+      const fmtCell = format === "tsv" ? formatTsvCell : formatCsvCell;
+      const sep = format === "tsv" ? "\t" : ",";
+      const eol = format === "tsv" ? "\n" : "\r\n";
+      const lines = [
+        headers.map(fmtCell).join(sep),
+        ...rows.map((r) => r.map(fmtCell).join(sep))
+      ];
+      const body = lines.join(eol) + eol;
+      return format === "csv" ? `\uFEFF${body}` : body;
+    }
+
+    function exportSheetFile(kind, format) {
+      try {
+        if (historyRuns.length === 0) {
+          showBannerMsg("sheetExportMsg", "出力できる履歴がありません。先に記録を保存してください。", "warn");
+          return null;
+        }
+        const table = kind === "splits" ? buildSplitSheetRows(historyRuns) : buildSummarySheetRows(historyRuns);
+        if (table.rows.length === 0) {
+          showBannerMsg("sheetExportMsg", kind === "splits" ? "出力できる区間スプリット行がありません。" : "出力できる行がありません。", "warn");
+          return null;
+        }
+        const text = serializeDelimited(table.headers, table.rows, format);
+        if (format === "csv") {
+          const filename = `sprint_${kind}_${formatLocalDateYmd()}.csv`;
+          downloadTextFile(filename, text, "text/csv;charset=utf-8");
+          showBannerMsg("sheetExportMsg", `${filename} を保存しました（${table.rows.length} 行 / UTF-8 BOM 付き / 生座標・PIN なし）。`, "ok");
+        }
+        return { text, rowCount: table.rows.length };
+      } catch (err) {
+        showBannerMsg("sheetExportMsg", `出力エラー: ${err.message || err}`, "err");
+        return null;
+      }
+    }
+
+    async function copySheetTsv(kind) {
+      const built = exportSheetFile(kind, "tsv");
+      if (!built) return;
+      const label = kind === "splits" ? "スプリット" : "サマリ";
+      try {
+        await navigator.clipboard.writeText(built.text);
+        showBannerMsg("sheetExportMsg", `${label} TSV をコピーしました（${built.rowCount} 行）。スプレッドシートの貼り付け用シート A1 に貼り付けてください。`, "ok");
+      } catch (_) {
+        showBannerMsg("sheetExportMsg", `クリップボードコピーに失敗しました。「${label} CSV 保存」ボタンを使用してください。`, "warn");
+      }
+    }
+
     async function initHistoryFeature() {
       el("tabMeasureBtn").addEventListener("click", () => switchTab("measure"));
       el("tabHistoryBtn").addEventListener("click", () => switchTab("history"));
@@ -4386,6 +4897,10 @@
       });
 
       el("exportHistoryBtn").addEventListener("click", exportAllHistoryJson);
+      el("exportSummaryCsvBtn").addEventListener("click", () => exportSheetFile("summary", "csv"));
+      el("copySummaryTsvBtn").addEventListener("click", () => copySheetTsv("summary"));
+      el("exportSplitsCsvBtn").addEventListener("click", () => exportSheetFile("splits", "csv"));
+      el("copySplitsTsvBtn").addEventListener("click", () => copySheetTsv("splits"));
       el("importHistoryInput").addEventListener("change", async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
